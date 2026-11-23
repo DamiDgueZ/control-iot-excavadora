@@ -127,6 +127,9 @@
                             <button id="btn-luces" class="btn btn-outline-warning btn-gamepad w-100 mb-2 py-2" onclick="toggleLuces()" title="Luces">
                                 <i class="fas fa-lightbulb"></i>
                             </button>
+                            <button id="btn-sonido" class="btn btn-outline-info btn-gamepad w-100 mb-2 py-2" onclick="activarSonidoExhibicion()" title="Claxon / Sonido">
+                                <i class="fas fa-volume-up"></i>
+                            </button>
                         </div>
 
                         <!-- Joystick Brazo/Rotación -->
@@ -169,6 +172,21 @@
     <script>
         window.MODO_EXHIBICION_INVITADO = true;
         let tiempoSegundos = 300;
+
+        function activarSonidoExhibicion() {
+            if (typeof activarSonido === 'function') {
+                activarSonido();
+            } else if (typeof enviarComando === 'function') {
+                enviarComando('SONIDO');
+            } else {
+                const idVehiculo = window.VEHICULO_ID_AUTORIZADO || 1;
+                fetch(`${BASE_URL}/vehiculos/${idVehiculo}/mover`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ comando: 'SONIDO', origen: 'Exhibición Web' })
+                }).catch(err => console.warn('Error enviando sonido en exhibición:', err));
+            }
+        }
 
         async function iniciarSesionExhibicionInvitado() {
             const { usuario } = obtenerSesionActual();
