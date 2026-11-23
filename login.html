@@ -86,14 +86,12 @@
                         </button>
                     </form>
 
-                    <!-- Accesos rápidos para pruebas en equipo -->
-                    <div class="mt-4 pt-3 border-top border-secondary">
-                        <p class="text-secondary small text-center mb-2">Cuentas de prueba rápidas:</p>
-                        <div class="d-flex justify-content-center gap-2 flex-wrap">
-                            <button type="button" class="btn btn-outline-warning btn-sm" onclick="rellenarDemo('admin@excavadora.com', 'admin123')">Admin</button>
-                            <button type="button" class="btn btn-outline-info btn-sm" onclick="rellenarDemo('usuario@excavadora.com', 'user123')">Usuario</button>
-                            <button type="button" class="btn btn-outline-success btn-sm" onclick="entrarComoInvitado()">Modo Invitado</button>
-                        </div>
+                    <!-- Acceso rápido para pruebas en modo invitado -->
+                    <div class="mt-4 pt-3 border-top border-secondary text-center">
+                        <p class="text-secondary small mb-2">Acceso rápido de prueba:</p>
+                        <button type="button" class="btn btn-outline-success btn-sm w-100 fw-bold" onclick="entrarComoInvitado()">
+                            <i class="fas fa-user-clock me-2"></i>Acceder como Invitado
+                        </button>
                     </div>
                 </div>
 
