@@ -134,6 +134,7 @@ function rellenarDemo(email, password) {
 
 function entrarComoInvitado() {
     localStorage.removeItem('iot_token');
+    localStorage.removeItem('iot_sesion_invitado');
     localStorage.setItem('iot_usuario', JSON.stringify({
         id_usuario: null,
         nombre: 'Prospecto Invitado',

@@ -13,6 +13,15 @@ const badgeWSS = document.getElementById('badge-wss');
 const badgeAPI = document.getElementById('badge-api');
 const badgeRDS = document.getElementById('badge-rds');
 
+function esModoExhibicionInvitado() {
+    try {
+        const usr = JSON.parse(localStorage.getItem('iot_usuario') || 'null');
+        return Boolean(usr && usr.rol === 'invitado') || Boolean(window.MODO_EXHIBICION_INVITADO);
+    } catch (_) {
+        return Boolean(window.MODO_EXHIBICION_INVITADO);
+    }
+}
+
 function actualizarEtiqueta(elemento, texto, claseColor) {
     if (!elemento) return;
     elemento.textContent = texto;
@@ -77,10 +86,16 @@ async function cargarComandosDelVehiculo(idVehiculo) {
 async function cargarDemosDelVehiculo(idVehiculo) {
     const selectDemo = document.getElementById('select-demo');
     const inputDemo = document.getElementById('input-demo');
+    const descDemo = document.getElementById('exhibicion-demo-desc');
     if (!selectDemo) return;
 
+    const soloCatalogo = esModoExhibicionInvitado();
+    const url = soloCatalogo
+        ? `https://${HOST_IP}/exhibicion/demos/${idVehiculo}`
+        : `https://${HOST_IP}/vehiculos/${idVehiculo}/demos`;
+
     try {
-        const res = await fetch(`https://${HOST_IP}/vehiculos/${idVehiculo}/demos`, {
+        const res = await fetch(url, {
             method: 'GET',
             headers: getAuthHeaders()
         });
@@ -89,27 +104,36 @@ async function cargarDemosDelVehiculo(idVehiculo) {
         const demos = Array.isArray(data) ? data : (data.demos || []);
 
         if (demos.length === 0) {
-            selectDemo.innerHTML = '<option value="">Sin demos en este vehículo</option>';
+            selectDemo.innerHTML = soloCatalogo
+                ? '<option value="">Sin demos predeterminadas en el catálogo</option>'
+                : '<option value="">Sin demos en este vehículo</option>';
+            if (descDemo) descDemo.textContent = 'No hay demos disponibles para este vehículo.';
             return;
         }
 
         selectDemo.innerHTML = '<option value="">Selecciona una demo...</option>' + demos.map(d => {
             const idD = d.id_demo || d.id;
             const nombreD = d.nombre || d.descripcion || `Demo #${idD}`;
-            return `<option value="${idD}">#${idD} — ${nombreD}</option>`;
+            const descAttr = encodeURIComponent(d.descripcion || '');
+            return `<option value="${idD}" data-desc="${descAttr}">#${idD} — ${nombreD}</option>`;
         }).join('');
 
-        selectDemo.addEventListener('change', () => {
-            if (selectDemo.value && inputDemo) {
-                inputDemo.value = selectDemo.value;
+        const actualizarDescripcionDemo = () => {
+            const opt = selectDemo.options[selectDemo.selectedIndex];
+            if (opt && inputDemo && opt.value) {
+                inputDemo.value = opt.value;
             }
-        }, { once: true });
+            if (descDemo && opt) {
+                const rawDesc = opt.getAttribute('data-desc') || '';
+                descDemo.textContent = rawDesc ? decodeURIComponent(rawDesc) : 'Secuencia automática configurada.';
+            }
+        };
+
+        selectDemo.addEventListener('change', actualizarDescripcionDemo);
 
         const primerId = demos[0].id_demo || demos[0].id;
         selectDemo.value = String(primerId);
-        if (inputDemo && !inputDemo.value) {
-            inputDemo.value = String(primerId);
-        }
+        actualizarDescripcionDemo();
     } catch (e) {
         selectDemo.innerHTML = '<option value="">Error al cargar demos</option>';
     }
@@ -236,7 +260,7 @@ function enviarComandoWS(idComando) {
     if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
             id_comando: parseInt(idComando, 10),
-            origen: "Joystick WSS"
+            origen: esModoExhibicionInvitado() ? "Joystick Invitado WSS" : "Joystick WSS"
         }));
         setTimeout(obtenerUltimoEstadoControl, 400);
     }
@@ -276,7 +300,7 @@ async function enviarComandoREST(idComando) {
             headers: getAuthHeaders(),
             body: JSON.stringify({
                 id_comando: parseInt(idComando, 10),
-                origen: "Control Web REST"
+                origen: esModoExhibicionInvitado() ? "Exhibición Invitado REST" : "Control Web REST"
             })
         });
         if (res.ok) {
@@ -378,13 +402,15 @@ function toggleClaxon() {
 function ejecutarDemoSeleccionada() {
     const selectDemo = document.getElementById('select-demo');
     const input = document.getElementById('input-demo');
-    const rawVal = (input && input.value) ? input.value : (selectDemo ? selectDemo.value : '');
+    const rawVal = (selectDemo && selectDemo.value)
+        ? selectDemo.value
+        : (input && input.value ? input.value : '');
     const idDemo = parseInt(rawVal, 10);
 
     if (!isNaN(idDemo) && idDemo > 0) {
         ejecutarDemo(idDemo);
     } else {
-        alert("Por favor, selecciona o ingresa un número de Demo válido.");
+        alert("Por favor, selecciona una demo válida del catálogo.");
     }
 }
 
@@ -395,12 +421,16 @@ async function ejecutarDemo(idDemo) {
         const res = await fetch(`https://${HOST_IP}/vehiculos/${idVehiculoActivo}/ejecutar-demo`, {
             method: 'POST',
             headers: getAuthHeaders(),
-            body: JSON.stringify({ id_demo: parseInt(idDemo, 10) })
+            body: JSON.stringify({
+                id_demo: parseInt(idDemo, 10),
+                modo_exhibicion: esModoExhibicionInvitado()
+            })
         });
 
+        const data = await res.json().catch(() => ({}));
         if (!res.ok) {
             mostrarIndicadorDemo(false);
-            alert("No se pudo iniciar la demo seleccionada en este vehículo.");
+            alert(data.detail || "No se pudo iniciar la demo seleccionada en este vehículo.");
         }
     } catch (error) {
         console.error("Error al iniciar demo", error);

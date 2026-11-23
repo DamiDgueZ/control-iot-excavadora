@@ -21,7 +21,6 @@
             } catch (e) {
                 usuario = null;
             }
-            // Si no hay sesión o no es invitado, mandarlo al login
             if (!usuario || usuario.rol !== 'invitado') {
                 window.location.replace('login.html');
             }
@@ -41,7 +40,13 @@
             </li>
         </ul>
 
-        <div class="d-flex gap-3 align-items-center">
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+            <span id="ctrl-vehiculo-badge" class="badge bg-info text-dark p-2 shadow-sm">
+                <i class="fas fa-microchip me-1"></i>Unidad: Conectando...
+            </span>
+            <span id="badge-wss" class="badge bg-secondary p-2 shadow-sm">
+                <i class="fas fa-plug me-1"></i>WSS: ...
+            </span>
             <!-- Cronómetro de Sesión de Invitado -->
             <span id="badge-cronometro" class="badge bg-danger p-2 fs-6 shadow-sm">
                 <i class="fas fa-clock me-1"></i>Tiempo Restante: <span id="tiempo-restante">05:00</span>
@@ -64,12 +69,45 @@
     <!-- Contenido Principal de Exhibición -->
     <div class="container-fluid max-w-1200 px-3 flex-grow-1 d-flex flex-column justify-content-center align-items-center my-3">
         <div class="row g-4 align-items-center justify-content-center w-100">
-            <div class="col-lg-9 col-xl-8">
-                
+            <div class="col-lg-10 col-xl-9">
+
                 <!-- Alerta Informativa para el Invitado -->
-                <div class="alert alert-warning border-warning bg-dark text-light shadow-sm mb-3 py-2 small d-flex justify-content-between align-items-center">
-                    <div><i class="fas fa-info-circle text-warning me-2"></i>Estás probando la unidad en **Modo Exhibición Temporal**. Las acciones tienen un límite de tiempo.</div>
-                    <a href="login.html" class="btn btn-outline-warning btn-sm text-dark fw-bold text-nowrap ms-2">Iniciar Sesión Completa</a>
+                <div class="alert alert-warning border-warning bg-dark text-light shadow-sm mb-3 py-2 small d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <i class="fas fa-info-circle text-warning me-2"></i>
+                        Estás probando la unidad en <strong>Modo Exhibición Temporal</strong>. Usa los joysticks o ejecuta las demos del catálogo predeterminado.
+                    </div>
+                    <a href="login.html" class="btn btn-outline-warning btn-sm text-warning fw-bold text-nowrap">Iniciar Sesión Completa</a>
+                </div>
+
+                <!-- Catálogo de Demos Predeterminadas para Invitado -->
+                <div class="card bg-dark border-secondary shadow-sm mb-3">
+                    <div class="card-body py-3">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-md-5">
+                                <label for="select-demo" class="form-label text-warning small fw-bold mb-1">
+                                    <i class="fas fa-film me-1"></i>Catálogo de Demos Predeterminadas
+                                </label>
+                                <select id="select-demo" class="form-select bg-black text-light border-secondary">
+                                    <option value="">Cargando catálogo...</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label text-secondary small mb-1">Descripción</label>
+                                <div id="exhibicion-demo-desc" class="text-light small text-truncate">
+                                    Selecciona una demo del catálogo para ver su secuencia.
+                                </div>
+                            </div>
+                            <div class="col-md-3 d-flex align-items-end gap-2">
+                                <button type="button" class="btn btn-warning fw-bold text-dark w-100" onclick="ejecutarDemoSeleccionada()">
+                                    <i class="fas fa-play me-1"></i>Ejecutar Demo
+                                </button>
+                                <span id="badge-demo" class="badge bg-info text-dark p-2 d-none">
+                                    <i class="fas fa-spinner fa-spin"></i>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="gamepad-container p-3 p-md-4 shadow-lg">
@@ -112,23 +150,65 @@
     <!-- SCRIPTS DE CONTROL Y CRONÓMETRO -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script src="assets/js/auth.js"></script>
+    <script src="assets/js/app.js"></script>
     <script>
-        // Configuración del Cronómetro de Invitado (5 minutos = 300 segundos)
+        window.MODO_EXHIBICION_INVITADO = true;
         let tiempoSegundos = 300;
 
-        document.addEventListener("DOMContentLoaded", () => {
+        async function iniciarSesionExhibicionInvitado() {
             const { usuario } = obtenerSesionActual();
             if (usuario) {
                 document.getElementById('user-display-name').textContent = usuario.nombre;
             }
 
-            // Iniciar cuenta regresiva
+            let idVehiculo = 1;
+            try {
+                const resUnidades = await fetch(`${BASE_URL}/exhibicion/unidades`, {
+                    headers: getAuthHeaders()
+                });
+                if (resUnidades.ok) {
+                    const unidades = await resUnidades.json();
+                    const lista = Array.isArray(unidades) ? unidades : [];
+                    const unidadConVeh = lista.find(u => u.id_vehiculo_iot) || lista[0];
+
+                    if (unidadConVeh) {
+                        if (unidadConVeh.id_vehiculo_iot) {
+                            idVehiculo = parseInt(unidadConVeh.id_vehiculo_iot, 10);
+                        }
+                        const resSesion = await fetch(`${BASE_URL}/exhibicion/sesiones`, {
+                            method: 'POST',
+                            headers: getAuthHeaders(),
+                            body: JSON.stringify({
+                                id_unidad: unidadConVeh.id_unidad,
+                                duracion_minutos: 5
+                            })
+                        });
+                        if (resSesion.ok) {
+                            const sesionData = await resSesion.json();
+                            localStorage.setItem('iot_sesion_invitado', JSON.stringify(sesionData));
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('Iniciando exhibición con vehículo por defecto:', e);
+            }
+
+            window.VEHICULO_ID_AUTORIZADO = idVehiculo;
+            if (typeof arrancarControlParaVehiculo === 'function') {
+                arrancarControlParaVehiculo(idVehiculo);
+            }
+            window.dispatchEvent(new CustomEvent('vehiculoAutorizadoListo', { detail: { idVehiculo } }));
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            iniciarSesionExhibicionInvitado();
+
             const timerInterval = setInterval(() => {
                 tiempoSegundos--;
                 let minutos = Math.floor(tiempoSegundos / 60);
                 let segundos = tiempoSegundos % 60;
 
-                document.getElementById('tiempo-restante').textContent = 
+                document.getElementById('tiempo-restante').textContent =
                     `${minutos.toString().padStart(2, '0')}:${segundos.toString().padStart(2, '0')}`;
 
                 if (tiempoSegundos <= 0) {
@@ -139,7 +219,6 @@
             }, 1000);
         });
     </script>
-    <script src="assets/js/app.js"></script>
 </body>
 
 </html>

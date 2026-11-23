@@ -42,6 +42,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('form-editar-unidad-general')?.addEventListener('submit', guardarEdicionUnidadGeneral);
     document.getElementById('form-crear-usuario-admin')?.addEventListener('submit', crearUsuarioDesdeAdmin);
     document.getElementById('form-editar-usuario-admin')?.addEventListener('submit', guardarEdicionUsuarioAdmin);
+    document.getElementById('form-crear-demo-catalogo')?.addEventListener('submit', crearDemoCatalogoAdmin);
+    document.getElementById('form-editar-demo-catalogo')?.addEventListener('submit', guardarEdicionDemoCatalogo);
 });
 
 async function verificarSaludApiAdmin() {
@@ -347,6 +349,243 @@ async function cargarAuditoriaAdmin() {
 }
 
 // ============================================================================
+// CATÁLOGO DE DEMOS PREDETERMINADAS (PESTAÑA DEDICADA EN ADMIN)
+// ============================================================================
+async function poblarSelectVehiculosCatalogo() {
+    const sel = document.getElementById('catalogo-vehiculo-select');
+    if (!sel) return;
+    const valorActual = sel.value || '1';
+    try {
+        const res = await fetch(`${BASE_URL}/vehiculos`, { headers: getAuthHeaders() });
+        if (!res.ok) return;
+        const vehiculos = await res.json();
+        const lista = Array.isArray(vehiculos) ? vehiculos : (vehiculos.vehiculos || []);
+        vehiculosCache = lista;
+        if (lista.length > 0) {
+            sel.innerHTML = lista.map(v => {
+                const idV = v.id_vehiculo;
+                const nomV = v.nombre || `Vehículo #${idV}`;
+                return `<option value="${idV}">#${idV} — ${nomV}</option>`;
+            }).join('');
+            sel.value = lista.some(v => String(v.id_vehiculo) === String(valorActual))
+                ? String(valorActual)
+                : String(lista[0].id_vehiculo);
+        }
+    } catch (_) {}
+}
+
+async function cargarCatalogoDemosAdmin() {
+    await poblarSelectVehiculosCatalogo();
+    const selVeh = document.getElementById('catalogo-vehiculo-select');
+    const tbody = document.getElementById('tabla-catalogo-demos-body');
+    if (!selVeh || !tbody) return;
+
+    const idVeh = parseInt(selVeh.value || '1', 10);
+    tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">Cargando catálogo...</td></tr>';
+
+    try {
+        const res = await fetch(`${BASE_URL}/vehiculos/${idVeh}/demos`, { headers: getAuthHeaders() });
+        if (!res.ok) throw new Error('Error al cargar demos');
+        const data = await res.json();
+        const todas = Array.isArray(data) ? data : (data.demos || []);
+        const demosCatalogo = todas.filter(d => Boolean(d.es_catalogo));
+
+        if (demosCatalogo.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center py-3 text-muted">No hay demos marcadas como catálogo para este vehículo.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = demosCatalogo.map(d => {
+            const activa = d.activo === undefined ? true : Boolean(d.activo);
+            const badgeEstado = activa
+                ? '<span class="badge bg-success">Activa</span>'
+                : '<span class="badge bg-secondary">Inactiva</span>';
+            const nombreEsc = encodeURIComponent(d.nombre || '');
+            const descEsc = encodeURIComponent(d.descripcion || '');
+            return `
+                <tr>
+                    <td>#${d.id_demo}</td>
+                    <td class="fw-bold text-warning">${d.nombre || '-'}</td>
+                    <td>${d.descripcion || '-'}</td>
+                    <td>${badgeEstado}</td>
+                    <td class="text-center text-nowrap">
+                        <button class="btn btn-outline-info btn-sm me-1" onclick="abrirPasosCatalogoAdmin(${d.id_demo}, decodeURIComponent('${nombreEsc}'), ${idVeh})" title="Pasos">
+                            <i class="fas fa-list-ol"></i>
+                        </button>
+                        <button class="btn btn-outline-warning btn-sm me-1" onclick="abrirModalEditarDemoCatalogo(${d.id_demo}, decodeURIComponent('${nombreEsc}'), decodeURIComponent('${descEsc}'), ${activa})" title="Editar">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-outline-danger btn-sm" onclick="eliminarDemoCatalogoAdmin(${d.id_demo})" title="Eliminar">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-danger">${e.message}</td></tr>`;
+    }
+}
+
+async function crearDemoCatalogoAdmin(e) {
+    e.preventDefault();
+    const idVeh = parseInt(document.getElementById('catalogo-vehiculo-select').value || '1', 10);
+    const nombre = document.getElementById('cat-demo-nombre').value.trim();
+    const descripcion = document.getElementById('cat-demo-desc').value.trim();
+
+    if (!nombre) return;
+    try {
+        const res = await fetch(`${BASE_URL}/vehiculos/${idVeh}/demos`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ nombre, descripcion, es_catalogo: true })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'No se pudo crear la demo del catálogo');
+        document.getElementById('form-crear-demo-catalogo').reset();
+        await cargarCatalogoDemosAdmin();
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+function abrirModalEditarDemoCatalogo(idDemo, nombre, descripcion, activo) {
+    document.getElementById('edit-cat-demo-id').value = idDemo;
+    document.getElementById('edit-cat-demo-nombre').value = nombre;
+    document.getElementById('edit-cat-demo-desc').value = descripcion;
+    document.getElementById('edit-cat-demo-activo').checked = Boolean(activo);
+    const modalEl = document.getElementById('modalEditarDemoCatalogo');
+    const modal = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+    modal.show();
+}
+
+async function guardarEdicionDemoCatalogo(e) {
+    e.preventDefault();
+    const idDemo = parseInt(document.getElementById('edit-cat-demo-id').value, 10);
+    const nombre = document.getElementById('edit-cat-demo-nombre').value.trim();
+    const descripcion = document.getElementById('edit-cat-demo-desc').value.trim();
+    const activo = document.getElementById('edit-cat-demo-activo').checked;
+
+    try {
+        const res = await fetch(`${BASE_URL}/demos/${idDemo}`, {
+            method: 'PUT',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ nombre, descripcion, activo, es_catalogo: true })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'No se pudo actualizar la demo');
+
+        const modalEl = document.getElementById('modalEditarDemoCatalogo');
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+        await cargarCatalogoDemosAdmin();
+    } catch (err) {
+        alert('Error: ' + err.message);
+    }
+}
+
+async function eliminarDemoCatalogoAdmin(idDemo) {
+    if (!confirm(`¿Eliminar la demo del catálogo #${idDemo} y sus movimientos?`)) return;
+    try {
+        const res = await fetch(`${BASE_URL}/demos/${idDemo}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'No se pudo eliminar la demo');
+        cerrarPanelPasosCatalogo();
+        await cargarCatalogoDemosAdmin();
+    } catch (e) {
+        alert('Error: ' + e.message);
+    }
+}
+
+async function abrirPasosCatalogoAdmin(idDemo, nombreDemo, idVeh) {
+    document.getElementById('cat-demo-activa-id').value = idDemo;
+    document.getElementById('cat-demo-seleccionada-titulo').textContent = `#${idDemo} — ${nombreDemo}`;
+    document.getElementById('panel-pasos-catalogo-admin').classList.remove('d-none');
+
+    const selCmd = document.getElementById('cat-paso-comando');
+    try {
+        const resCmd = await fetch(`${BASE_URL}/vehiculos/${idVeh}/comandos`, { headers: getAuthHeaders() });
+        const dataCmd = await resCmd.json();
+        const cmds = Array.isArray(dataCmd) ? dataCmd : (dataCmd.comandos || []);
+        selCmd.innerHTML = cmds.map(c => `<option value="${c.id_comando}">[${c.codigo}] ${c.nombre}</option>`).join('');
+    } catch (_) {}
+
+    await cargarPasosCatalogoAdmin(idDemo);
+}
+
+function cerrarPanelPasosCatalogo() {
+    document.getElementById('panel-pasos-catalogo-admin')?.classList.add('d-none');
+    const idEl = document.getElementById('cat-demo-activa-id');
+    if (idEl) idEl.value = '';
+}
+
+async function cargarPasosCatalogoAdmin(idDemo) {
+    const tbody = document.getElementById('tabla-pasos-catalogo-body');
+    if (!tbody) return;
+    try {
+        const res = await fetch(`${BASE_URL}/demos/${idDemo}/movimientos`, { headers: getAuthHeaders() });
+        const data = await res.json();
+        const movs = Array.isArray(data) ? data : (data.movimientos || []);
+        if (movs.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-2">Sin movimientos registrados</td></tr>';
+            return;
+        }
+        tbody.innerHTML = movs.map(m => `
+            <tr>
+                <td class="fw-bold text-info">${m.orden}</td>
+                <td>${m.comando || `Comando #${m.id_comando}`}</td>
+                <td>${m.duracion_ms} ms</td>
+                <td>${m.pausa_ms} ms</td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="eliminarPasoCatalogoAdmin(${m.id_demo_movimiento}, ${idDemo})">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    } catch (_) {}
+}
+
+async function agregarPasoCatalogoAdmin() {
+    const idDemo = parseInt(document.getElementById('cat-demo-activa-id').value, 10);
+    const idComando = parseInt(document.getElementById('cat-paso-comando').value, 10);
+    const orden = parseInt(document.getElementById('cat-paso-orden').value, 10) || 1;
+    const duracionMs = parseInt(document.getElementById('cat-paso-duracion').value, 10) || 1000;
+    const pausaMs = parseInt(document.getElementById('cat-paso-pausa').value, 10) || 0;
+
+    if (!idDemo || !idComando) return;
+    try {
+        const res = await fetch(`${BASE_URL}/demos/${idDemo}/movimientos`, {
+            method: 'POST',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ id_comando: idComando, orden, duracion_ms: duracionMs, pausa_ms: pausaMs })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'No se pudo agregar el paso');
+        await cargarPasosCatalogoAdmin(idDemo);
+    } catch (e) {
+        alert('Error: ' + e.message);
+    }
+}
+
+async function eliminarPasoCatalogoAdmin(idMov, idDemo) {
+    if (!confirm('¿Eliminar este paso de la demo del catálogo?')) return;
+    try {
+        const res = await fetch(`${BASE_URL}/demo-movimientos/${idMov}`, {
+            method: 'DELETE',
+            headers: getAuthHeaders()
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.detail || 'No se pudo eliminar el paso');
+        await cargarPasosCatalogoAdmin(idDemo);
+    } catch (e) {
+        alert('Error: ' + e.message);
+    }
+}
+
+// ============================================================================
 // EDICIÓN INTEGRAL DE UNIDAD (NOMBRE, VÍNCULO IoT, COMANDOS Y DEMOS)
 // ============================================================================
 async function abrirModalEditarUnidad(idUnidad) {
@@ -550,26 +789,30 @@ async function cargarDemosUnidadAdmin(idVehiculo) {
             return;
         }
 
-        tbody.innerHTML = demos.map(d => `
-            <tr>
-                <td class="fw-bold text-warning">${d.id_demo}</td>
-                <td class="fw-bold text-light">${d.nombre}</td>
-                <td class="text-secondary small">${d.descripcion || '--'}</td>
-                <td class="text-center">
-                    <div class="d-flex justify-content-center gap-1 flex-wrap">
-                        <button class="btn btn-outline-info btn-sm" onclick="abrirPasosDemoAdmin(${d.id_demo}, '${(d.nombre || '').replace(/'/g, "\\'")}')">
-                            <i class="fas fa-list-ol me-1"></i> Pasos
-                        </button>
-                        <button class="btn btn-outline-warning btn-sm" onclick="editarNombreDemoAdmin(${d.id_demo}, '${(d.nombre || '').replace(/'/g, "\\'")}', '${(d.descripcion || '').replace(/'/g, "\\'")}')">
-                            <i class="fas fa-pen"></i>
-                        </button>
-                        <button class="btn btn-outline-danger btn-sm" onclick="eliminarDemoAdmin(${d.id_demo})">
-                            <i class="fas fa-trash-alt"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        `).join('');
+        tbody.innerHTML = demos.map(d => {
+            const esCat = Boolean(d.es_catalogo);
+            const badgeCat = esCat ? ' <span class="badge bg-warning text-dark ms-1">Catálogo</span>' : '';
+            return `
+                <tr>
+                    <td class="fw-bold text-warning">${d.id_demo}</td>
+                    <td class="fw-bold text-light">${d.nombre}${badgeCat}</td>
+                    <td class="text-secondary small">${d.descripcion || '--'}</td>
+                    <td class="text-center">
+                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                            <button class="btn btn-outline-info btn-sm" onclick="abrirPasosDemoAdmin(${d.id_demo}, '${(d.nombre || '').replace(/'/g, "\\'")}')">
+                                <i class="fas fa-list-ol me-1"></i> Pasos
+                            </button>
+                            <button class="btn btn-outline-warning btn-sm" onclick="editarNombreDemoAdmin(${d.id_demo}, '${(d.nombre || '').replace(/'/g, "\\'")}', '${(d.descripcion || '').replace(/'/g, "\\'")}', ${esCat})">
+                                <i class="fas fa-pen"></i>
+                            </button>
+                            <button class="btn btn-outline-danger btn-sm" onclick="eliminarDemoAdmin(${d.id_demo})">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
     } catch (err) {
         tbody.innerHTML = `<tr><td colspan="4" class="text-center text-danger py-3">Error: ${err.message}</td></tr>`;
     }
@@ -581,6 +824,7 @@ async function crearDemoAdmin() {
 
     const nombre = document.getElementById('admin-nueva-demo-nombre').value.trim();
     const descripcion = document.getElementById('admin-nueva-demo-desc').value.trim() || 'Creada por Administrador';
+    const es_catalogo = document.getElementById('admin-nueva-demo-catalogo')?.checked ?? false;
 
     if (!nombre) {
         alert('Ingresa un nombre para la demo.');
@@ -591,20 +835,23 @@ async function crearDemoAdmin() {
         const res = await fetch(`${BASE_URL}/vehiculos/${idVehiculo}/demos`, {
             method: 'POST',
             headers: getAuthHeaders(),
-            body: JSON.stringify({ nombre, descripcion })
+            body: JSON.stringify({ nombre, descripcion, es_catalogo })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || 'Error al crear demo');
 
         document.getElementById('admin-nueva-demo-nombre').value = '';
         document.getElementById('admin-nueva-demo-desc').value = '';
+        if (document.getElementById('admin-nueva-demo-catalogo')) {
+            document.getElementById('admin-nueva-demo-catalogo').checked = false;
+        }
         await cargarDemosUnidadAdmin(idVehiculo);
     } catch (err) {
         alert('Error: ' + err.message);
     }
 }
 
-async function editarNombreDemoAdmin(idDemo, nombreActual, descActual) {
+async function editarNombreDemoAdmin(idDemo, nombreActual, descActual, esCatalogoActual = false) {
     const idVehiculo = unidadEditandoActual?.id_vehiculo_iot;
     const nuevoNombre = prompt('Nuevo nombre de la demo:', nombreActual);
     if (nuevoNombre === null || !nuevoNombre.trim()) return;
@@ -617,7 +864,8 @@ async function editarNombreDemoAdmin(idDemo, nombreActual, descActual) {
             body: JSON.stringify({
                 nombre: nuevoNombre.trim(),
                 descripcion: nuevaDesc.trim(),
-                activo: true
+                activo: true,
+                es_catalogo: Boolean(esCatalogoActual)
             })
         });
         const data = await res.json();
