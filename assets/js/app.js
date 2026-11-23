@@ -382,7 +382,7 @@ function toggleLuces() {
 
 function toggleClaxon() {
     estadoClaxon = !estadoClaxon;
-    const btnClaxon = document.getElementById('btn-claxon');
+    const btnClaxon = document.getElementById('btn-claxon') || document.getElementById('btn-sonido');
     if (btnClaxon) {
         if (estadoClaxon) {
             btnClaxon.classList.replace('btn-outline-info', 'btn-info');
@@ -397,6 +397,10 @@ function toggleClaxon() {
         }
     }
     enviarComandoREST(resolverIdComando('SONIDO', 8));
+}
+
+function activarSonido() {
+    toggleClaxon();
 }
 
 function ejecutarDemoSeleccionada() {
