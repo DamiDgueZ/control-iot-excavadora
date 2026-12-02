@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es" data-bs-theme="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visión por Computadora IoT | Laboratorio CV</title>
+    <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+
+<body class="d-flex flex-column min-vh-100">
+    <!-- Barra superior -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom border-secondary px-3 px-md-4 py-2">
+        <span class="navbar-brand mb-0 h1 fw-bold">
+            <i class="fas fa-hand-sparkles text-info me-2"></i>Visión por Computadora IoT
+        </span>
+
+        <div class="ms-auto d-flex flex-wrap gap-2 align-items-center">
+            <span id="badge-camara" class="badge bg-secondary px-3 py-2">
+                <i class="fas fa-video me-1"></i>Cámara: Apagada
+            </span>
+            <span id="badge-wss" class="badge bg-secondary px-3 py-2">
+                <i class="fas fa-plug me-1"></i>WSS: Desconectado
+            </span>
+            <span id="badge-api" class="badge bg-secondary px-3 py-2">
+                <i class="fas fa-server me-1"></i>API AWS: Sin comprobar
+            </span>
+            <span id="badge-rds" class="badge bg-secondary px-3 py-2">
+                <i class="fas fa-database me-1"></i>RDS: Sin verificar
+            </span>
+        </div>
+    </nav>
+
+    <!-- Contenido principal -->
+    <main class="container-fluid max-w-1400 px-3 px-md-4 py-3 flex-grow-1">
+        <div class="row g-3">
+            <!-- Columna izquierda: Cámara + Canvas + Controles de seguridad -->
+            <section class="col-lg-7">
+                <div class="card bg-dark border-secondary shadow-sm mb-3">
+                    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <span class="fw-bold text-info">
+                            <i class="fas fa-camera me-1"></i>Captura en Vivo y 21 Landmarks (MediaPipe)
+                        </span>
+                        <span id="badge-estado-sistema" class="badge bg-warning text-dark px-3 py-2 fw-bold">
+                            ESTADO: DESARMADO (LOCAL)
+                        </span>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="viewport-wrapper position-relative rounded overflow-hidden bg-black border border-secondary">
+                            <video id="cv-video" class="cv-media" playsinline muted></video>
+                            <canvas id="cv-canvas" class="cv-media position-absolute top-0 start-0"></canvas>
+                        </div>
+
+                        <!-- Barra de controles principales -->
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <button id="btn-camara" type="button" class="btn btn-info text-dark fw-bold">
+                                <i class="fas fa-video me-1"></i>Iniciar Cámara
+                            </button>
+                            <button id="btn-calibrar" type="button" class="btn btn-outline-light" disabled>
+                                <i class="fas fa-crosshairs me-1"></i>Calibrar Centro
+                            </button>
+                            <button id="btn-modo-local" type="button" class="btn btn-outline-info active" aria-pressed="true">
+                                <i class="fas fa-flask me-1"></i>Modo Local: ON
+                            </button>
+                            <button id="btn-armar" type="button" class="btn btn-outline-success" disabled>
+                                <i class="fas fa-shield-alt me-1"></i>Habilitar Envío (ARMAR)
+                            </button>
+                            <button id="btn-detener" type="button" class="btn btn-danger fw-bold ms-auto px-4" accesskey="s" title="Detener de inmediato (Alt+Shift+S o clic)">
+                                <i class="fas fa-stop-circle me-1"></i>DETENER
+                            </button>
+                        </div>
+
+                        <div class="mt-2 small text-secondary">
+                            Inicia en <strong>DESARMADO</strong> y <strong>Modo Local</strong> para validar gestos sin enviar órdenes remotas. No se graba ni transmite video a la nube.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leyenda de gestos -->
+                <div class="card bg-dark border-secondary shadow-sm">
+                    <div class="card-header fw-bold text-warning">
+                        <i class="fas fa-hand-paper me-1"></i>Leyenda de Gestos (Dedo Índice, Rock y Palma)
+                    </div>
+                    <div class="card-body small">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <div class="p-2 rounded bg-black border border-secondary h-100">
+                                    <div class="fw-bold text-info mb-1">Mano Izquierda — Desplazamiento y Demo</div>
+                                    <ul class="mb-0 ps-3">
+                                        <li>Índice arriba / abajo: <strong>ADELANTE / ATRÁS</strong></li>
+                                        <li>Índice izq / der: <strong>GIRO_IZQUIERDA / GIRO_DERECHA</strong></li>
+                                        <li>Rock / cuernitos (índice + meñique): <strong>DEMO</strong></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-2 rounded bg-black border border-secondary h-100">
+                                    <div class="fw-bold text-warning mb-1">Mano Derecha — Garra, Rotación y Luz</div>
+                                    <ul class="mb-0 ps-3">
+                                        <li>Índice arriba / abajo: <strong>GARRA_ARRIBA / GARRA_ABAJO</strong></li>
+                                        <li>Índice izq / der: <strong>IZQUIERDA / DERECHA</strong></li>
+                                        <li>Rock / cuernitos (índice + meñique): <strong>LUZ</strong></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-2 rounded bg-black border border-secondary h-100">
+                                    <div class="fw-bold text-success mb-1">Sonido (Cualquier Mano)</div>
+                                    <ul class="mb-0 ps-3">
+                                        <li>2 dedos (índice + medio): <strong>SONIDO</strong></li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="p-2 rounded bg-black border border-danger text-danger-emphasis h-100">
+                                    <div class="fw-bold text-danger mb-1">Seguridad y Paro</div>
+                                    <ul class="mb-0 ps-3">
+                                        <li>Palma abierta (4 dedos) o botón <strong>DETENER</strong>: <strong>DETENER</strong> inmediato</li>
+                                        <li>Puño cerrado = reposo; pérdida (&gt;220 ms) = <strong>DETENER</strong></li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Columna derecha: Telemetría, Estado REST/WSS y Consola -->
+            <section class="col-lg-5">
+                <div class="card bg-dark border-secondary shadow-sm mb-3">
+                    <div class="card-header fw-bold text-light">
+                        <i class="fas fa-satellite-dish me-1 text-info"></i>Estado de Gestos, REST y WSS
+                    </div>
+                    <div class="card-body small">
+                        <div class="mb-2">
+                            <label for="input-vehiculo-id" class="form-label text-secondary mb-1">Vehículo ID de Prueba</label>
+                            <div class="input-group input-group-sm">
+                                <input id="input-vehiculo-id" type="number" min="1" value="1" class="form-control bg-black text-light border-secondary">
+                                <button id="btn-aplicar-vehiculo" type="button" class="btn btn-outline-info">Aplicar</button>
+                            </div>
+                        </div>
+
+                        <hr class="border-secondary my-2">
+
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <div class="text-secondary">Gesto detectado / score heurístico</div>
+                                <div id="ui-gesto" class="fw-bold text-info font-monospace">NEUTRAL (0.00)</div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-secondary">Comando solicitado</div>
+                                <div id="ui-comando" class="fw-bold text-warning font-monospace">NINGUNO</div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-secondary">Aceptación HTTP (REST)</div>
+                                <div id="ui-http" class="fw-bold text-light font-monospace">Sin envío</div>
+                            </div>
+                            <div class="col-6">
+                                <div class="text-secondary">Último evento WSS</div>
+                                <div id="ui-wss-evento" class="fw-bold text-light font-monospace text-truncate">Sin eventos</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card bg-dark border-secondary shadow-sm">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span class="fw-bold text-light"><i class="fas fa-terminal me-1 text-success"></i>Consola de Eventos</span>
+                        <button id="btn-limpiar-log" type="button" class="btn btn-sm btn-outline-secondary">Limpiar</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div id="ui-consola" class="console-box p-2 font-monospace small" role="log" aria-live="polite"></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Pie de página con créditos -->
+    <footer class="text-center py-2 px-3 text-secondary bg-black border-top border-secondary small">
+        <strong>Ingeniería en Sistemas Computacionales | TecNM Campus Pachuca</strong> · Laboratorio CV IoT · Desarrollado por Damaris Domínguez Zapata · 2026
+    </footer>
+
+    <script type="module" src="assets/js/visionxpc/app.js"></script>
+</body>
+
+</html>
