@@ -85,6 +85,14 @@ export class ApiClient {
         return this.request(`/vehiculos/${id}/comandos`, { method: 'GET', signal });
     }
 
+    async getVehicleState(vehicleId, signal = null) {
+        const id = Number(vehicleId);
+        if (!Number.isInteger(id) || id <= 0) {
+            throw new Error('ID de vehículo inválido');
+        }
+        return this.request(`/vehiculos/${id}/estado`, { method: 'GET', signal });
+    }
+
     async sendMoveCommand(vehicleId, idComando, origen = 'CV Visión Hand Landmarker', signal = null) {
         const id = Number(vehicleId);
         const cmdId = Number(idComando);

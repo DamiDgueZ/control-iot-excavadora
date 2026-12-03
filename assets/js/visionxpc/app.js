@@ -26,6 +26,10 @@ const elements = {
     uiComando: document.getElementById('ui-comando'),
     uiHttp: document.getElementById('ui-http'),
     uiWssEvento: document.getElementById('ui-wss-evento'),
+    movNombre: document.getElementById('mov-nombre'),
+    movVehiculo: document.getElementById('mov-vehiculo'),
+    movFecha: document.getElementById('mov-fecha'),
+    movHora: document.getElementById('mov-hora'),
     uiConsola: document.getElementById('ui-consola'),
     btnLimpiarLog: document.getElementById('btn-limpiar-log')
 };
@@ -42,6 +46,7 @@ let latestHands = [];
 let previousGesture = 'NEUTRAL';
 let localMode = true;
 let activeAbortController = null;
+let wssRefreshTimer = null;
 
 const controller = new CommandController({
     config: CONFIG,
@@ -125,6 +130,25 @@ function mapCatalogToKeys(comandos) {
     return mapped;
 }
 
+async function fetchLastExecutedState(vehicleId) {
+    const id = Number(vehicleId);
+    if (!Number.isInteger(id) || id <= 0) return;
+
+    ui.setLastExecutedState({ vehicleId: id, stateData: null });
+
+    try {
+        const res = await api.getVehicleState(id);
+        const payload = res.data || {};
+        const listaEstados = payload.estado || payload.data || [];
+        const objEstado = Array.isArray(listaEstados) ? listaEstados[0] : listaEstados;
+        if (objEstado) {
+            ui.setLastExecutedState({ vehicleId: id, stateData: objEstado });
+        }
+    } catch (err) {
+        ui.appendLog('WARN', `No se pudo obtener el último estado del vehículo #${id}: ${err.message}`);
+    }
+}
+
 async function syncVehicleCatalogAndHealth(vehicleId) {
     ui.setApiBadge('Comprobando', 'warning text-dark');
     ui.setRdsBadge('Sin verificar', 'secondary');
@@ -140,6 +164,8 @@ async function syncVehicleCatalogAndHealth(vehicleId) {
         ui.setApiBadge('No disponible', 'danger');
         ui.appendLog('WARN', `No se pudo consultar API AWS para vehículo #${vehicleId}: ${err.message}`);
     }
+
+    await fetchLastExecutedState(vehicleId);
 }
 
 ws.onStatusChange = (status) => {
@@ -152,6 +178,10 @@ ws.onStatusChange = (status) => {
 ws.onEvent = (ev) => {
     ui.setLastWssEvent(ev);
     ui.appendLog('INFO', `Evento WSS recibido: ${JSON.stringify(ev.data)}`);
+    if (wssRefreshTimer) clearTimeout(wssRefreshTimer);
+    wssRefreshTimer = setTimeout(() => {
+        fetchLastExecutedState(currentVehicleId);
+    }, 300);
 };
 
 ws.onError = () => {
@@ -283,9 +313,20 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('beforeunload', () => {
+    if (wssRefreshTimer) clearTimeout(wssRefreshTimer);
     ws.disconnect();
     tracker.stopLoop();
     camera.stop();
+});
+
+window.addEventListener('vehiculoAutorizadoListo', async (ev) => {
+    const id = Number(ev.detail?.idVehiculo || window.VEHICULO_ID_AUTORIZADO);
+    if (Number.isInteger(id) && id > 0 && id !== currentVehicleId) {
+        currentVehicleId = id;
+        await syncVehicleCatalogAndHealth(currentVehicleId);
+    } else if (Number.isInteger(id) && id > 0) {
+        await fetchLastExecutedState(currentVehicleId);
+    }
 });
 
 // Estado inicial seguro: DESARMADO + MODO LOCAL

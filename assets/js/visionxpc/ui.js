@@ -99,6 +99,46 @@ export class UiManager {
         this.el.uiWssEvento.textContent = `[${time}] ${summary}`;
     }
 
+    setLastExecutedState({ vehicleId, stateData }) {
+        if (!this.el.movNombre || !this.el.movFecha || !this.el.movHora) return;
+
+        if (!stateData) {
+            if (this.el.movVehiculo && vehicleId) {
+                this.el.movVehiculo.textContent = `Vehículo ID: #${vehicleId}`;
+            }
+            return;
+        }
+
+        const nombreCmd = stateData.comando || stateData.nombre || stateData.nombre_comando || 'DESCONOCIDO';
+        const nombreVeh = stateData.vehiculo ? ` · ${stateData.vehiculo}` : '';
+
+        if (this.el.movVehiculo) {
+            this.el.movVehiculo.textContent = `Vehículo ID: #${vehicleId}${nombreVeh}`;
+        }
+
+        let fechaRaw = stateData.fecha_actualizacion || stateData.fecha_hora || stateData.fecha || new Date().toISOString();
+        if (typeof fechaRaw === 'string' && !fechaRaw.endsWith('Z') && !fechaRaw.includes('+') && !fechaRaw.includes('-', 10)) {
+            fechaRaw += 'Z';
+        }
+
+        const dateObj = new Date(fechaRaw);
+        if (!isNaN(dateObj.getTime())) {
+            this.el.movFecha.textContent = dateObj.toLocaleDateString('es-MX', { timeZone: 'America/Mexico_City' });
+            this.el.movHora.textContent = dateObj.toLocaleTimeString('es-MX', {
+                timeZone: 'America/Mexico_City',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true
+            });
+        } else {
+            this.el.movFecha.textContent = '--/--/----';
+            this.el.movHora.textContent = '--:--:--';
+        }
+
+        this.el.movNombre.textContent = nombreCmd;
+    }
+
     appendLog(level, message, timestamp = new Date().toISOString()) {
         if (!this.el.uiConsola) return;
         const row = document.createElement('div');
