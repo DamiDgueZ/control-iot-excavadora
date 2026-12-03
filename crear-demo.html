@@ -53,7 +53,7 @@
         <span class="navbar-brand mb-0 h1 fw-bold me-4"><i class="fas fa-gamepad text-warning me-2"></i>Plataforma
             IoT</span>
 
-        <ul class="navbar-nav me-auto flex-row gap-3">
+        <ul class="navbar-nav me-auto flex-row gap-3 flex-wrap">
             <li class="nav-item" id="nav-item-mis-vehiculos" style="display: none;">
                 <a class="nav-link text-secondary" href="mis-vehiculos.html"><i class="fas fa-truck-moving me-1"></i>
                     Mis Vehículos</a>
@@ -68,7 +68,7 @@
                     Visión por PC</a>
             </li>
             <li class="nav-item" id="nav-item-sensores-iot" style="display: none;">
-                <a class="nav-link text-warning active" id="nav-link-sensores-iot" href="sensoresiot.html"><i
+                <a class="nav-link text-secondary" id="nav-link-sensores-iot" href="sensoresiot.html"><i
                         class="fas fa-compass me-1"></i>
                     Sensores IoT</a>
             </li>
@@ -77,7 +77,7 @@
                         class="fas fa-chart-line me-1"></i> Monitoreo</a>
             </li>
             <li class="nav-item" id="nav-item-mis-demos">
-                <a class="nav-link active fw-bold text-light" id="nav-link-mis-demos" href="crear-demo.html"><i
+                <a class="nav-link active fw-bold text-warning" id="nav-link-mis-demos" href="crear-demo.html"><i
                         class="fas fa-list-check me-1"></i> Mis Demos</a>
             </li>
             <li class="nav-item" id="nav-item-admin" style="display: none;">
@@ -289,6 +289,53 @@
 
     <!-- SCRIPTS EXTERNOS -->
     <script src="assets/js/auth.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", async () => {
+            const { usuario } = obtenerSesionActual();
+            if (!usuario) return;
+
+            document.getElementById('user-display-name').textContent = usuario.nombre;
+            document.getElementById('user-display-rol').textContent = `Rol: ${usuario.rol}`;
+
+            const rolNormalizado = (usuario.rol || '').toLowerCase().trim();
+
+            if (rolNormalizado === 'administrador') {
+                const navAdmin = document.getElementById('nav-item-admin');
+                const navVision = document.getElementById('nav-item-vision-pc');
+                const navSensores = document.getElementById('nav-item-sensores-iot');
+                if (navAdmin) navAdmin.style.display = 'block';
+                if (navVision) navVision.style.display = 'block';
+                if (navSensores) navSensores.style.display = 'block';
+            } else if (rolNormalizado === 'usuario') {
+                const navVehiculos = document.getElementById('nav-item-mis-vehiculos');
+                const navDemos = document.getElementById('nav-item-mis-demos');
+                const navVision = document.getElementById('nav-item-vision-pc');
+                const navSensores = document.getElementById('nav-item-sensores-iot');
+
+                if (navVehiculos) navVehiculos.style.display = 'block';
+                if (navDemos) navDemos.style.display = 'block';
+                if (navVision) navVision.style.display = 'block';
+                if (navSensores) navSensores.style.display = 'block';
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            const idAutorizado = await obtenerVehiculoAutorizado(params.get('id'), 1);
+            if (!idAutorizado) return;
+
+            window.VEHICULO_ID_AUTORIZADO = idAutorizado;
+
+            const linkControl = document.getElementById('nav-link-control');
+            const linkVision = document.getElementById('nav-link-vision-pc');
+            const linkSensores = document.getElementById('nav-link-sensores-iot');
+            const linkMonitoreo = document.getElementById('nav-link-monitoreo');
+            const linkDemos = document.getElementById('nav-link-mis-demos');
+            if (linkControl) linkControl.href = `index.html?id=${idAutorizado}`;
+            if (linkVision) linkVision.href = `visionxpc.html?id=${idAutorizado}`;
+            if (linkSensores) linkSensores.href = `sensoresiot.html?id=${idAutorizado}`;
+            if (linkMonitoreo) linkMonitoreo.href = `monitoreo.html?id=${idAutorizado}`;
+            if (linkDemos) linkDemos.href = `crear-demo.html?id=${idAutorizado}`;
+        });
+    </script>
     <script src="assets/js/crear-demo.js"></script>
 </body>
 

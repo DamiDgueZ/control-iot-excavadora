@@ -45,14 +45,10 @@
                 <a class="nav-link text-secondary" href="index.html"><i class="fas fa-sliders-h me-1"></i> Control</a>
             </li>
             <li class="nav-item" id="nav-item-vision-pc" style="display: none;">
-                <a class="nav-link text-secondary" id="nav-link-vision-pc" href="visionxpc.html"><i
-                        class="fas fa-video me-1"></i>
-                    Visión por PC</a>
+                <a class="nav-link text-secondary" id="nav-link-vision-pc" href="visionxpc.html"><i class="fas fa-video me-1"></i>Visión por PC</a>
             </li>
             <li class="nav-item" id="nav-item-sensores-iot" style="display: none;">
-                <a class="nav-link text-warning active" id="nav-link-sensores-iot" href="sensoresiot.html"><i
-                        class="fas fa-compass me-1"></i>
-                    Sensores IoT</a>
+                <a class="nav-link text-secondary" id="nav-link-sensores-iot" href="sensoresiot.html"><i class="fas fa-compass me-1"></i> Sensores IoT</a>
             </li>
             <li class="nav-item" id="nav-item-monitoreo">
                 <a class="nav-link text-secondary" href="monitoreo.html"><i class="fas fa-chart-line me-1"></i>
@@ -133,13 +129,21 @@
 
             if (rolNormalizado === 'administrador') {
                 const navAdmin = document.getElementById('nav-item-admin');
+                const navVision = document.getElementById('nav-item-vision-pc');
+                const navSensores = document.getElementById('nav-item-sensores-iot');
                 if (navAdmin) navAdmin.style.display = 'block';
+                if (navVision) navVision.style.display = 'block';
+                if (navSensores) navSensores.style.display = 'block';
             } else if (rolNormalizado === 'usuario') {
                 const navVehiculos = document.getElementById('nav-item-mis-vehiculos');
                 const navDemos = document.getElementById('nav-item-mis-demos');
+                const navVision = document.getElementById('nav-item-vision-pc');
+                const navSensores = document.getElementById('nav-item-sensores-iot');
 
                 if (navVehiculos) navVehiculos.style.display = 'block';
-                if (navDemos) navDemos.style.display = 'block'; // <- Activado garantizado
+                if (navDemos) navDemos.style.display = 'block';
+                if (navVision) navVision.style.display = 'block';
+                if (navSensores) navSensores.style.display = 'block';
             }
 
             const contenedor = document.getElementById('contenedor-mis-vehiculos');
