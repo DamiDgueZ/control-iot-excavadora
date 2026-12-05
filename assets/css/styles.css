@@ -30,6 +30,13 @@ select:focus-visible,
     outline-offset: 2px;
 }
 
+.voz-ia-view button:focus-visible,
+.voz-ia-view select:focus-visible,
+.voz-ia-view input:focus-visible {
+    outline: 3px solid #ffc107 !important;
+    outline-offset: 2px;
+}
+
 /* ==========================================================
    PANTALLAS GRANDES (LAPTOPS / ESCRITORIO)
    ========================================================== */
@@ -81,7 +88,7 @@ select:focus-visible,
     margin: 0 auto;
     border: 3px solid rgba(255, 255, 255, 0.07);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), inset 0 4px 8px rgba(0, 0, 0, 0.8);
-    touch-action: none; /* Vital para que nipplejs agarre el tacto en celulares sin mover la pág */
+    touch-action: none;
 }
 
 .btn-gamepad {
@@ -280,6 +287,247 @@ select:focus-visible,
 }
 
 /* ==========================================================
+   MÓDULO VOZ IA IOT
+   ========================================================== */
+.voz-ia-view .glass-panel {
+    background: rgba(20, 24, 33, 0.88);
+    backdrop-filter: blur(14px);
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.voz-ia-view .waveform-box canvas {
+    width: 100%;
+    height: 90px;
+    display: block;
+}
+
+.voz-ia-view .json-box {
+    max-height: 150px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.voz-ia-view .console-box {
+    height: 165px;
+    overflow-y: auto;
+    line-height: 1.45;
+    background-color: #07090d;
+    color: #cbd5e1;
+}
+
+.voz-ia-view .console-line {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    padding: 2px 0;
+}
+
+/* ==========================================================
+   MÓDULO RETROEXCAVADORA 3D
+   ========================================================== */
+.excavadora-3d-view {
+    position: relative;
+    min-height: 460px;
+    height: 520px;
+    width: 100%;
+    border-radius: 22px;
+    overflow: hidden;
+    background: #0d1117;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.excavadora-3d-view #scene-container {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.excavadora-3d-view .hud-top {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.excavadora-3d-view .title-group,
+.excavadora-3d-view .hud-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+}
+
+.excavadora-3d-view .title-group h2,
+.excavadora-3d-view .title-group h1 {
+    font-size: 0.95rem;
+    margin: 0;
+    background: rgba(22, 27, 34, 0.88);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 6px 12px;
+    border-radius: 10px;
+}
+
+.excavadora-3d-view .badge {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(22, 27, 34, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.excavadora-3d-view .badge-on {
+    color: #3fb950;
+    border-color: rgba(63, 185, 80, 0.45);
+}
+
+.excavadora-3d-view .badge-reconnecting {
+    color: #d29922;
+    border-color: rgba(210, 153, 34, 0.45);
+}
+
+.excavadora-3d-view .badge-off {
+    color: #f85149;
+    border-color: rgba(248, 81, 73, 0.45);
+}
+
+.excavadora-3d-view .badge-cmd {
+    color: #f2cc60;
+}
+
+.excavadora-3d-view button {
+    background: rgba(33, 38, 45, 0.92);
+    color: #f0f6fc;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.08s ease, background 0.15s ease;
+}
+
+.excavadora-3d-view button:hover {
+    background: rgba(48, 54, 61, 0.98);
+}
+
+.excavadora-3d-view button:active {
+    transform: scale(0.97);
+}
+
+.excavadora-3d-view .btn-stop {
+    background: rgba(164, 34, 34, 0.9);
+    border-color: rgba(248, 81, 73, 0.6);
+}
+
+.excavadora-3d-view .btn-stop:hover {
+    background: rgba(196, 43, 43, 0.98);
+}
+
+.excavadora-3d-view .hud-bottom {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.excavadora-3d-view .pad-group {
+    background: rgba(22, 27, 34, 0.88);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 8px 10px;
+    pointer-events: auto;
+}
+
+.excavadora-3d-view .pad-label {
+    display: block;
+    font-size: 0.72rem;
+    color: #8b949e;
+    margin-bottom: 6px;
+}
+
+.excavadora-3d-view .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 64px);
+    gap: 5px;
+}
+
+.excavadora-3d-view .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 70px);
+    gap: 5px;
+}
+
+.excavadora-3d-view .log-panel {
+    position: absolute;
+    top: 56px;
+    right: 12px;
+    width: 280px;
+    max-height: 210px;
+    background: rgba(13, 17, 23, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 8px;
+    z-index: 15;
+    display: flex;
+    flex-direction: column;
+}
+
+.excavadora-3d-view .log-panel.hidden {
+    display: none;
+}
+
+.excavadora-3d-view .log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.78rem;
+    color: #8b949e;
+    margin-bottom: 6px;
+}
+
+.excavadora-3d-view .log-header button {
+    padding: 2px 7px;
+    font-size: 0.72rem;
+}
+
+.excavadora-3d-view #log-list {
+    list-style: none;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.72rem;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+}
+
+.excavadora-3d-view #log-list li {
+    padding: 4px 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 6px;
+    word-break: break-word;
+}
+
+/* ==========================================================
    FOOTER
    ========================================================== */
 footer {
@@ -330,8 +578,21 @@ footer {
     }
 
     .vision-xpc-view .console-box,
-    .sensores-iot-view .console-box {
+    .sensores-iot-view .console-box,
+    .voz-ia-view .console-box {
         height: 220px;
+    }
+
+    .excavadora-3d-view {
+        height: 430px;
+    }
+
+    .excavadora-3d-view .grid-3 {
+        grid-template-columns: repeat(3, 54px);
+    }
+
+    .excavadora-3d-view .grid-2 {
+        grid-template-columns: repeat(2, 60px);
     }
 
     body * {

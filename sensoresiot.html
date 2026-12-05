@@ -59,6 +59,14 @@
                     <a class="nav-link text-warning active" id="nav-link-sensores-iot" href="sensoresiot.html"><i class="fas fa-compass me-1"></i>
                         Sensores IoT</a>
                 </li>
+                <li class="nav-item" id="nav-item-voz-ia" style="display: none;">
+                    <a class="nav-link text-secondary" id="nav-link-voz-ia" href="voziaiot.html"><i class="fas fa-microphone-lines me-1"></i>
+                        Voz IA</a>
+                </li>
+                <li class="nav-item" id="nav-item-modelo-3d" style="display: none;">
+                    <a class="nav-link text-secondary" id="nav-link-modelo-3d" href="excavadora3d.html"><i class="fas fa-cubes me-1"></i>
+                        Modelo 3D</a>
+                </li>
                 <li class="nav-item" id="nav-item-monitoreo">
                     <a class="nav-link text-secondary" id="nav-link-monitoreo" href="monitoreo.html"><i class="fas fa-chart-line me-1"></i>
                         Monitoreo</a>
@@ -403,23 +411,33 @@
             document.getElementById('user-display-name').textContent = usuario.nombre;
             document.getElementById('user-display-rol').textContent = `Rol: ${usuario.rol}`;
 
-            if (usuario.rol === 'administrador') {
+            const rolNormalizado = (usuario.rol || '').toLowerCase().trim();
+
+            if (rolNormalizado === 'administrador') {
                 const navAdmin = document.getElementById('nav-item-admin');
                 const navVision = document.getElementById('nav-item-vision-pc');
                 const navSensores = document.getElementById('nav-item-sensores-iot');
+                const navVozIa = document.getElementById('nav-item-voz-ia');
+                const navModelo3d = document.getElementById('nav-item-modelo-3d');
                 if (navAdmin) navAdmin.style.display = 'block';
                 if (navVision) navVision.style.display = 'block';
                 if (navSensores) navSensores.style.display = 'block';
-            } else if (usuario.rol === 'usuario') {
+                if (navVozIa) navVozIa.style.display = 'block';
+                if (navModelo3d) navModelo3d.style.display = 'block';
+            } else if (rolNormalizado === 'usuario') {
                 const navVehiculos = document.getElementById('nav-item-mis-vehiculos');
                 const navDemos = document.getElementById('nav-item-mis-demos');
                 const navVision = document.getElementById('nav-item-vision-pc');
                 const navSensores = document.getElementById('nav-item-sensores-iot');
+                const navVozIa = document.getElementById('nav-item-voz-ia');
+                const navModelo3d = document.getElementById('nav-item-modelo-3d');
 
                 if (navVehiculos) navVehiculos.style.display = 'block';
                 if (navDemos) navDemos.style.display = 'block';
                 if (navVision) navVision.style.display = 'block';
                 if (navSensores) navSensores.style.display = 'block';
+                if (navVozIa) navVozIa.style.display = 'block';
+                if (navModelo3d) navModelo3d.style.display = 'block';
             }
 
             const params = new URLSearchParams(window.location.search);
@@ -432,11 +450,15 @@
             const linkControl = document.getElementById('nav-link-control');
             const linkVision = document.getElementById('nav-link-vision-pc');
             const linkSensores = document.getElementById('nav-link-sensores-iot');
+            const linkVozIa = document.getElementById('nav-link-voz-ia');
+            const linkModelo3d = document.getElementById('nav-link-modelo-3d');
             const linkMonitoreo = document.getElementById('nav-link-monitoreo');
             const linkDemos = document.getElementById('nav-link-mis-demos');
             if (linkControl) linkControl.href = `index.html?id=${idAutorizado}`;
             if (linkVision) linkVision.href = `visionxpc.html?id=${idAutorizado}`;
             if (linkSensores) linkSensores.href = `sensoresiot.html?id=${idAutorizado}`;
+            if (linkVozIa) linkVozIa.href = `voziaiot.html?id=${idAutorizado}`;
+            if (linkModelo3d) linkModelo3d.href = `excavadora3d.html?id=${idAutorizado}`;
             if (linkMonitoreo) linkMonitoreo.href = `monitoreo.html?id=${idAutorizado}`;
             if (linkDemos) linkDemos.href = `crear-demo.html?id=${idAutorizado}`;
 
