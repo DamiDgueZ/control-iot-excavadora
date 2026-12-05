@@ -156,7 +156,7 @@
             </div>
         </div>
 
-        <!-- Asistente Manos Libres con Palabra Activadora (justo debajo de Control por Voz con IA) -->
+        <!-- Asistente Manos Libres con Palabra Activadora -->
         <div class="glass-panel p-3 p-md-4 mb-3 shadow-lg border border-warning border-opacity-25">
             <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
                 <div>
@@ -189,6 +189,15 @@
                 <span class="text-secondary">Último audio escuchado por el asistente: </span>
                 <span id="texto-escuchado-asistente" class="text-info font-monospace">--</span>
             </div>
+        </div>
+
+        <!-- Consola de Eventos con Hora (justo debajo del asistente) -->
+        <div class="glass-panel p-3 mb-3 shadow-lg">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="text-info fw-bold m-0"><i class="fas fa-terminal me-2"></i>Consola de Trazabilidad (Voz · IA · REST · WSS)</h6>
+                <button type="button" id="btn-limpiar-consola" class="btn btn-sm btn-outline-secondary py-0 px-2">Limpiar</button>
+            </div>
+            <div id="consola-eventos" class="console-box p-2 rounded bg-black border border-secondary font-monospace small" aria-live="polite"></div>
         </div>
 
         <!-- Captura de Voz e Interpretación y Confirmación -->
@@ -313,15 +322,6 @@
                     </div>
                 </div>
             </div>
-        </div>
-
-        <!-- Consola de Eventos con Hora -->
-        <div class="glass-panel p-3 mt-3 shadow-lg">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <h6 class="text-info fw-bold m-0"><i class="fas fa-terminal me-2"></i>Consola de Trazabilidad (Voz · IA · REST · WSS)</h6>
-                <button type="button" id="btn-limpiar-consola" class="btn btn-sm btn-outline-secondary py-0 px-2">Limpiar</button>
-            </div>
-            <div id="consola-eventos" class="console-box p-2 rounded bg-black border border-secondary font-monospace small" aria-live="polite"></div>
         </div>
     </main>
 
