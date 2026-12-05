@@ -12,26 +12,39 @@ const logList = document.getElementById('log-list');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0d1117);
-scene.fog = new THREE.FogExp2(0x0d1117, 0.022);
+scene.fog = new THREE.FogExp2(0x0d1117, 0.02);
 
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 140);
-const defaultCamOffset = new THREE.Vector3(6.8, 4.9, 7.6);
-camera.position.copy(defaultCamOffset);
+function getViewportSize() {
+    const width = container?.clientWidth || window.innerWidth;
+    const height = container?.clientHeight || Math.max(window.innerHeight - 135, 420);
+    return { width, height };
+}
+
+const initialSize = getViewportSize();
+const camera = new THREE.PerspectiveCamera(45, initialSize.width / initialSize.height, 0.1, 140);
+const defaultCamOffset = new THREE.Vector3(6.2, 4.4, 7.2);
+const modelCenterOffset = new THREE.Vector3(0, 1.3, 0.25);
+
+camera.position.copy(modelCenterOffset).add(defaultCamOffset);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(initialSize.width, initialSize.height);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
+renderer.domElement.style.display = 'block';
+renderer.domElement.style.width = '100%';
+renderer.domElement.style.height = '100%';
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.maxPolarAngle = Math.PI / 2 - 0.04;
-controls.target.set(0, 1.2, 0);
+controls.target.copy(modelCenterOffset);
+controls.update();
 
 // Iluminación y zona de trabajo
 scene.add(new THREE.HemisphereLight(0x8bb8e8, 0x1c2128, 0.85));
@@ -98,6 +111,21 @@ let activeCommand = 13;
 let lightOn = false;
 let prevExcavatorPos = excavator.root.position.clone();
 
+function resizeRendererToContainer() {
+    const { width, height } = getViewportSize();
+    if (width <= 0 || height <= 0) return;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+}
+
+function centerCameraOnExcavator() {
+    const focusTarget = excavator.root.position.clone().add(modelCenterOffset);
+    controls.target.copy(focusTarget);
+    camera.position.copy(focusTarget).add(defaultCamOffset);
+    controls.update();
+}
+
 function pushLog(text) {
     const item = document.createElement('li');
     const hora = new Date().toLocaleTimeString('es-MX', { hour12: false });
@@ -134,14 +162,16 @@ function applyCommand(code, source = 'WSS') {
     pushLog(`${source} -> ${name} (${code})`);
 }
 
+const initialVehicleId = Number(window.VEHICULO_ID_AUTORIZADO) || CONFIG.DEFAULT_VEHICLE_ID;
 const wsClient = new WsClient(CONFIG.WS_BASE_URL);
 
 wsClient.onStatusChange = (status) => {
+    const currentId = wsClient.vehicleId || initialVehicleId;
     badgeWs.classList.remove('badge-on', 'badge-reconnecting', 'badge-off');
     if (status === 'conectado') {
-        badgeWs.textContent = `WSS: Conectado (#${CONFIG.DEFAULT_VEHICLE_ID})`;
+        badgeWs.textContent = `WSS: Conectado (#${currentId})`;
         badgeWs.classList.add('badge-on');
-        pushLog(`Conectado a ${CONFIG.WS_BASE_URL}/ws/vehiculos/${CONFIG.DEFAULT_VEHICLE_ID}`);
+        pushLog(`Conectado a ${CONFIG.WS_BASE_URL}/ws/vehiculos/${currentId}`);
     } else if (status === 'reconectando') {
         badgeWs.textContent = 'WSS: Reconectando...';
         badgeWs.classList.add('badge-reconnecting');
@@ -164,10 +194,7 @@ document.querySelectorAll('[data-cmd]').forEach((btn) => {
 });
 
 document.getElementById('btn-reset-cam').addEventListener('click', () => {
-    const focusTarget = excavator.root.position.clone().add(new THREE.Vector3(0, 1.2, 0));
-    controls.target.copy(focusTarget);
-    camera.position.copy(focusTarget).add(defaultCamOffset);
-    controls.update();
+    centerCameraOnExcavator();
 });
 
 document.getElementById('btn-toggle-log').addEventListener('click', () => {
@@ -178,10 +205,24 @@ document.getElementById('btn-clear-log').addEventListener('click', () => {
     logList.innerHTML = '';
 });
 
-window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
-    camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+window.addEventListener('resize', resizeRendererToContainer);
+
+if (typeof ResizeObserver !== 'undefined' && container) {
+    const observer = new ResizeObserver(() => {
+        resizeRendererToContainer();
+    });
+    observer.observe(container);
+}
+
+window.addEventListener('vehiculoAutorizadoListo', (e) => {
+    requestAnimationFrame(() => {
+        resizeRendererToContainer();
+        centerCameraOnExcavator();
+    });
+    const nuevoId = Number(e.detail?.idVehiculo);
+    if (nuevoId > 0 && nuevoId !== wsClient.vehicleId) {
+        wsClient.connect(nuevoId);
+    }
 });
 
 const clock = new THREE.Clock();
@@ -202,5 +243,7 @@ function animate() {
     renderer.render(scene, camera);
 }
 
-wsClient.connect(CONFIG.DEFAULT_VEHICLE_ID);
+wsClient.connect(initialVehicleId);
+resizeRendererToContainer();
+centerCameraOnExcavator();
 animate();
