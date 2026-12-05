@@ -156,6 +156,42 @@
             </div>
         </div>
 
+        <!-- Asistente Manos Libres con Palabra Activadora (justo debajo de Control por Voz con IA) -->
+        <div class="glass-panel p-3 p-md-4 mb-3 shadow-lg border border-warning border-opacity-25">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
+                <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                        <h6 class="text-warning fw-bold m-0">
+                            <i class="fas fa-headset me-2"></i>Asistente Manos Libres (Palabra Activadora)
+                        </h6>
+                        <span id="badge-asistente-voz" class="badge bg-secondary font-monospace">Inactivo</span>
+                    </div>
+                    <p class="text-secondary small mb-0">
+                        Di tu palabra activadora seguida de la orden (ej. <em>"Oye excavadora, sube la garra"</em>). Si está <strong>ARMADO</strong> y con <strong>Modo Local: OFF</strong>, ejecuta directo tras validar con IA.
+                    </p>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <div>
+                        <label for="input-palabra-activadora" class="visually-hidden">Palabra activadora</label>
+                        <input type="text" id="input-palabra-activadora"
+                            class="form-control form-control-sm bg-black text-light border-secondary"
+                            value="OYE EXCAVADORA" placeholder="Palabra activadora">
+                    </div>
+
+                    <button type="button" id="btn-toggle-asistente" class="btn btn-sm btn-outline-warning fw-bold">
+                        <i class="fas fa-ear-listen me-1"></i>Activar Escucha
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-2 pt-2 border-top border-secondary small">
+                <span class="text-secondary">Último audio escuchado por el asistente: </span>
+                <span id="texto-escuchado-asistente" class="text-info font-monospace">--</span>
+            </div>
+        </div>
+
+        <!-- Captura de Voz e Interpretación y Confirmación -->
         <div class="row g-3">
             <!-- Columna Izquierda: Micrófono, Onda, Controles y Texto Alternativo -->
             <div class="col-lg-6">
@@ -276,41 +312,6 @@
                         </button>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- Sección Aparte: Asistente Manos Libres con Palabra Activadora -->
-        <div class="glass-panel p-3 p-md-4 mt-3 shadow-lg border border-warning border-opacity-25">
-            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3">
-                <div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                        <h6 class="text-warning fw-bold m-0">
-                            <i class="fas fa-headset me-2"></i>Asistente Manos Libres (Palabra Activadora)
-                        </h6>
-                        <span id="badge-asistente-voz" class="badge bg-secondary font-monospace">Inactivo</span>
-                    </div>
-                    <p class="text-secondary small mb-0">
-                        Di tu palabra activadora seguida de la orden (ej. <em>"Oye excavadora, sube la garra"</em>). Si está <strong>ARMADO</strong> y con <strong>Modo Local: OFF</strong>, ejecuta directo tras validar con IA.
-                    </p>
-                </div>
-
-                <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <div>
-                        <label for="input-palabra-activadora" class="visually-hidden">Palabra activadora</label>
-                        <input type="text" id="input-palabra-activadora"
-                            class="form-control form-control-sm bg-black text-light border-secondary"
-                            value="OYE EXCAVADORA" placeholder="Palabra activadora">
-                    </div>
-
-                    <button type="button" id="btn-toggle-asistente" class="btn btn-sm btn-outline-warning fw-bold">
-                        <i class="fas fa-ear-listen me-1"></i>Activar Escucha
-                    </button>
-                </div>
-            </div>
-
-            <div class="mt-2 pt-2 border-top border-secondary small">
-                <span class="text-secondary">Último audio escuchado por el asistente: </span>
-                <span id="texto-escuchado-asistente" class="text-info font-monospace">--</span>
             </div>
         </div>
 
