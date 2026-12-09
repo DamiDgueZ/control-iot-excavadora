@@ -51,7 +51,6 @@ controls.maxPolarAngle = Math.PI / 2 - 0.04;
 controls.target.copy(modelCenterOffset);
 controls.update();
 
-// Iluminación y zona de trabajo
 scene.add(new THREE.HemisphereLight(0x8bb8e8, 0x1c2128, 0.85));
 
 const keyLight = new THREE.DirectionalLight(0xfff8e7, 1.55);
@@ -87,9 +86,8 @@ scene.add(grid);
 const excavator = new ExcavatorModel();
 scene.add(excavator.root);
 
-// Estado de control, seguridad y sincronización
-let operationMode = CONFIG.DEFAULT_MODE; // 'DEMO' | 'REAL'
-let isArmed = false; // En REAL inicia desarmado por defecto
+let operationMode = CONFIG.DEFAULT_MODE; // 'REAL' por defecto
+let isArmed = CONFIG.DEFAULT_ARMED; // true por defecto
 let wsConnected = false;
 let activeCommand = 13;
 let commandRemainingSec = 0;
@@ -141,18 +139,16 @@ function updateSecurityUi() {
     }
     const btnToggleArm = document.getElementById('btn-toggle-arm');
     if (btnToggleArm) {
-        btnToggleArm.disabled = operationMode !== 'REAL' || !wsConnected;
-        btnToggleArm.textContent = isArmed ? 'Desarmar' : 'Armar REAL';
+        btnToggleArm.disabled = false;
+        btnToggleArm.textContent = isArmed ? 'Desarmar' : 'Armar';
     }
 }
 
-function disarmAndStop(reason = 'STOP') {
-    isArmed = false;
+function stopMotionOnly(reason = 'STOP') {
     activeCommand = 13;
     commandRemainingSec = 0;
     if (badgeCmd) badgeCmd.textContent = 'CMD: 13 (DETENER)';
-    updateSecurityUi();
-    pushLog(`STOP / Desarme: ${reason}`);
+    pushLog(`STOP: ${reason}`);
 }
 
 function applyCommand(code, source = 'UI', meta = {}) {
@@ -173,8 +169,8 @@ function applyCommand(code, source = 'UI', meta = {}) {
         return;
     }
 
-    if (operationMode === 'REAL' && !isArmed) {
-        pushLog(`Bloqueado en REAL (DESARMADO): ${name} (${code})`);
+    if (!isArmed) {
+        pushLog(`Bloqueado (DESARMADO): ${name} (${code})`);
         return;
     }
 
@@ -204,8 +200,10 @@ wsClient.onStatusChange = (status) => {
     const currentId = wsClient.vehicleId || initialVehicleId;
     wsConnected = status === 'conectado';
 
-    if (!wsConnected && operationMode === 'REAL') {
-        disarmAndStop(`Pérdida de conexión WSS (${status})`);
+    if (!wsConnected) {
+        activeCommand = 13;
+        commandRemainingSec = 0;
+        if (badgeCmd) badgeCmd.textContent = 'CMD: 13 (DETENER)';
     }
 
     if (badgeWs) {
@@ -226,15 +224,7 @@ wsClient.onStatusChange = (status) => {
 };
 
 wsClient.onCommand = (code, rawData, meta) => {
-    // En REAL, el gemelo se sincroniza por eventos WSS válidos (y se ignora si está desarmado)
-    if (operationMode === 'REAL') {
-        if (!isArmed && code !== 13) return;
-        applyCommand(code, `WSS (${meta?.eventType || 'evento'})`, meta);
-        return;
-    }
-
-    // En DEMO, la simulación local es prioritaria sin mover hardware físico
-    pushLog(`Evento WSS recibido en modo DEMO (ignorado para no interferir): CMD ${code}`);
+    applyCommand(code, `WSS (${meta?.eventType || 'evento'})`, meta);
 };
 
 document.querySelectorAll('[data-cmd]').forEach((btn) => {
@@ -242,7 +232,7 @@ document.querySelectorAll('[data-cmd]').forEach((btn) => {
         const code = Number(btn.dataset.cmd);
         if (code === 13) {
             applyCommand(13, 'UI');
-            if (operationMode === 'REAL' && wsConnected) {
+            if (wsConnected) {
                 wsClient.sendTestCommand(13);
             }
             return;
@@ -250,35 +240,31 @@ document.querySelectorAll('[data-cmd]').forEach((btn) => {
 
         if (operationMode === 'DEMO') {
             applyCommand(code, 'DEMO-LOCAL');
-        } else if (isArmed && wsConnected) {
-            wsClient.sendTestCommand(code);
-            pushLog(`Solicitado por REST/WSS en REAL: CMD ${code}`);
         } else {
-            pushLog(`Habilita ARMADO y conexión WSS para enviar CMD ${code} en REAL`);
+            applyCommand(code, 'REAL-UI');
+            if (wsConnected) {
+                wsClient.sendTestCommand(code);
+            }
         }
     });
 });
 
 document.getElementById('btn-toggle-mode')?.addEventListener('click', () => {
-    disarmAndStop('Cambio de modalidad');
+    stopMotionOnly('Cambio de modalidad');
     operationMode = operationMode === 'DEMO' ? 'REAL' : 'DEMO';
     updateSecurityUi();
     pushLog(`Modalidad activa: ${operationMode}`);
 });
 
 document.getElementById('btn-toggle-arm')?.addEventListener('click', () => {
-    if (operationMode !== 'REAL' || !wsConnected) {
-        isArmed = false;
-        updateSecurityUi();
-        return;
-    }
     isArmed = !isArmed;
     if (!isArmed) {
         activeCommand = 13;
         commandRemainingSec = 0;
+        if (badgeCmd) badgeCmd.textContent = 'CMD: 13 (DETENER)';
     }
     updateSecurityUi();
-    pushLog(isArmed ? 'Modo REAL ARMADO manualmente' : 'Modo REAL DESARMADO');
+    pushLog(isArmed ? 'Sistema ARMADO' : 'Sistema DESARMADO');
 });
 
 document.getElementById('btn-fullscreen')?.addEventListener('click', () => {
@@ -321,7 +307,6 @@ window.addEventListener('vehiculoAutorizadoListo', (e) => {
     });
     const nuevoId = Number(e.detail?.idVehiculo);
     if (nuevoId > 0 && nuevoId !== wsClient.vehicleId) {
-        disarmAndStop('Cambio de vehículo autorizado');
         wsClient.connect(nuevoId);
     }
 });
