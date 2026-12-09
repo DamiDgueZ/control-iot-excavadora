@@ -11,6 +11,15 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/nipplejs/0.10.1/nipplejs.min.js"></script>
     <link rel="stylesheet" href="assets/css/styles.css">
 
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+            }
+        }
+    </script>
+
     <!-- GUARDIAS DE SEGURIDAD INSTANTÁNEA: Bloqueo si no hay sesión -->
     <script>
         (function () {
@@ -286,6 +295,7 @@
         });
     </script>
     <script src="assets/js/app.js"></script>
+    <script type="module" src="assets/js/excavadora3d/floating-pip.js"></script>
 </body>
 
 </html>

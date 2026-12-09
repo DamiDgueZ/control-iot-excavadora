@@ -601,3 +601,70 @@ footer {
         max-width: 100%;
     }
 }
+
+/* ==========================================================
+   VENTANA FLOTANTE DEL MODELO 3D (PIP EN TIEMPO REAL)
+   ========================================================== */
+.floating-3d-pip {
+    position: fixed;
+    right: 18px;
+    bottom: 46px;
+    width: 330px;
+    z-index: 1040;
+    background: rgba(13, 17, 23, 0.96);
+    border: 1px solid rgba(255, 193, 7, 0.35);
+    border-radius: 16px;
+    overflow: hidden;
+    backdrop-filter: blur(10px);
+}
+
+.floating-3d-pip.minimized {
+    width: 245px;
+}
+
+.floating-3d-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(22, 27, 34, 0.98);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 0.82rem;
+    cursor: grab;
+    user-select: none;
+}
+
+.floating-3d-header:active {
+    cursor: grabbing;
+}
+
+.pip-scene-container {
+    width: 100%;
+    height: 195px;
+    background: #0d1117;
+    position: relative;
+}
+
+.floating-3d-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    background: rgba(10, 12, 16, 0.95);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 0.72rem;
+}
+
+@media (max-width: 575.98px) {
+    .floating-3d-pip {
+        right: 10px;
+        bottom: 42px;
+        width: 270px;
+    }
+
+    .pip-scene-container {
+        height: 160px;
+    }
+}

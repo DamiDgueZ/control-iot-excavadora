@@ -10,6 +10,15 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/styles.css">
 
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+            }
+        }
+    </script>
+
     <!-- GUARDIA DE SEGURIDAD INSTANTÁNEA: Bloqueo si no hay sesión -->
     <script>
         (function () {
@@ -476,6 +485,7 @@
         });
     </script>
     <script type="module" src="assets/js/sensoresiot/app.js"></script>
+    <script type="module" src="assets/js/excavadora3d/floating-pip.js"></script>
 </body>
 
 </html>
