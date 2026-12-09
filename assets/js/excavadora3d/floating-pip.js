@@ -7,7 +7,6 @@ import { ExcavatorModel } from './excavator-model.js';
 (function initFloatingExcavator3D() {
     if (document.getElementById('floating-3d-pip')) return;
 
-    // 1. Crear estructura HTML de la ventana flotante
     const pip = document.createElement('aside');
     pip.id = 'floating-3d-pip';
     pip.className = 'floating-3d-pip shadow-lg';
@@ -17,6 +16,7 @@ import { ExcavatorModel } from './excavator-model.js';
                 <i class="fas fa-cubes text-warning"></i>
                 <span class="fw-bold text-truncate">Modelo 3D en Vivo</span>
                 <span id="pip-badge-ws" class="badge bg-danger">WSS</span>
+                <span id="pip-badge-fps" class="badge bg-dark border border-info text-info font-monospace">-- FPS</span>
             </div>
             <div class="d-flex align-items-center gap-1">
                 <button type="button" id="pip-btn-center" class="btn btn-sm btn-dark border-secondary py-0 px-2" title="Centrar cámara">
@@ -42,13 +42,13 @@ import { ExcavatorModel } from './excavator-model.js';
     const sceneContainer = document.getElementById('pip-scene-container');
     const pipBody = document.getElementById('floating-3d-body');
     const badgeWs = document.getElementById('pip-badge-ws');
+    const badgeFps = document.getElementById('pip-badge-fps');
     const badgeCmd = document.getElementById('pip-badge-cmd');
     const linkFull = document.getElementById('pip-link-full');
     const btnCenter = document.getElementById('pip-btn-center');
     const btnMinimize = document.getElementById('pip-btn-minimize');
     const dragHandle = document.getElementById('floating-3d-drag-handle');
 
-    // 2. Configurar escena Three.js compacta
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0d1117);
     scene.fog = new THREE.FogExp2(0x0d1117, 0.025);
@@ -83,7 +83,6 @@ import { ExcavatorModel } from './excavator-model.js';
     controls.target.copy(modelCenterOffset);
     controls.update();
 
-    // Iluminación y piso
     scene.add(new THREE.HemisphereLight(0x8bb8e8, 0x1c2128, 0.85));
 
     const keyLight = new THREE.DirectionalLight(0xfff8e7, 1.55);
@@ -112,6 +111,7 @@ import { ExcavatorModel } from './excavator-model.js';
     scene.add(excavator.root);
 
     let activeCommand = 13;
+    let commandRemainingSec = 0;
     let lightOn = false;
     let isMinimized = false;
     const prevExcavatorPos = excavator.root.position.clone();
@@ -136,6 +136,11 @@ import { ExcavatorModel } from './excavator-model.js';
         const name = CONFIG.COMMANDS[code] || `CMD_${code}`;
         badgeCmd.textContent = `CMD: ${code} (${name})`;
 
+        if (code === 13 || code === 5 || code === 6) {
+            activeCommand = 13;
+            commandRemainingSec = 0;
+            return;
+        }
         if (code === 7) {
             lightOn = !lightOn;
             return;
@@ -144,14 +149,10 @@ import { ExcavatorModel } from './excavator-model.js';
             excavator.triggerHorn();
             return;
         }
-        if (code === 13 || code === 5 || code === 6) {
-            activeCommand = 13;
-            return;
-        }
         activeCommand = code;
+        commandRemainingSec = CONFIG.MAX_COMMAND_DURATION_MS / 1000;
     }
 
-    // 3. Conexión WebSocket en tiempo real
     const params = new URLSearchParams(window.location.search);
     const initialId = Number(window.VEHICULO_ID_AUTORIZADO) || Number(params.get('id')) || CONFIG.DEFAULT_VEHICLE_ID;
     linkFull.href = `excavadora3d.html?id=${initialId}`;
@@ -168,6 +169,9 @@ import { ExcavatorModel } from './excavator-model.js';
             badgeWs.textContent = 'WSS...';
             badgeWs.classList.add('bg-warning', 'text-dark');
         } else {
+            activeCommand = 13;
+            commandRemainingSec = 0;
+            badgeCmd.textContent = 'CMD: 13 (DETENER)';
             badgeWs.textContent = 'WSS OFF';
             badgeWs.classList.add('bg-danger');
         }
@@ -187,7 +191,6 @@ import { ExcavatorModel } from './excavator-model.js';
         }
     });
 
-    // También escuchar si en sensoresiot o visionxpc cambian el selector de vehículo
     const selectVehiculo = document.getElementById('select-vehiculo');
     if (selectVehiculo) {
         selectVehiculo.addEventListener('change', () => {
@@ -199,7 +202,6 @@ import { ExcavatorModel } from './excavator-model.js';
         });
     }
 
-    // 4. Botones de centrar y minimizar
     btnCenter.addEventListener('click', (e) => {
         e.stopPropagation();
         centerCamera();
@@ -221,7 +223,6 @@ import { ExcavatorModel } from './excavator-model.js';
         }
     });
 
-    // 5. Permitir arrastrar la ventana flotante con mouse o touch
     let dragging = false;
     let offsetX = 0;
     let offsetY = 0;
@@ -270,13 +271,35 @@ import { ExcavatorModel } from './excavator-model.js';
 
     window.addEventListener('resize', resizePipRenderer);
 
-    // 6. Loop de animación
     const clock = new THREE.Clock();
+    let fpsFrames = 0;
+    let fpsAccumTime = 0;
+
     function animate() {
         requestAnimationFrame(animate);
         if (isMinimized) return;
 
-        const dt = Math.min(clock.getDelta(), 0.05);
+        const rawDelta = clock.getDelta();
+        const dt = Math.min(rawDelta, 0.05);
+
+        fpsFrames += 1;
+        fpsAccumTime += Math.max(rawDelta, 1e-6);
+        if (fpsAccumTime >= 0.5) {
+            const currentFps = Math.round(fpsFrames / fpsAccumTime);
+            if (badgeFps) badgeFps.textContent = `${currentFps} FPS`;
+            fpsFrames = 0;
+            fpsAccumTime = 0;
+        }
+
+        if (activeCommand !== 13 && commandRemainingSec > 0) {
+            commandRemainingSec -= dt;
+            if (commandRemainingSec <= 0) {
+                activeCommand = 13;
+                commandRemainingSec = 0;
+                badgeCmd.textContent = 'CMD: 13 (DETENER)';
+            }
+        }
+
         prevExcavatorPos.copy(excavator.root.position);
         excavator.update(dt, activeCommand, lightOn);
 

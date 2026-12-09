@@ -7,6 +7,11 @@ import { ExcavatorModel } from './excavator-model.js';
 const container = document.getElementById('scene-container');
 const badgeWs = document.getElementById('badge-ws');
 const badgeCmd = document.getElementById('badge-cmd');
+const badgeMode = document.getElementById('badge-mode');
+const badgeArm = document.getElementById('badge-arm');
+const badgeFps = document.getElementById('badge-fps');
+const badgeLatency = document.getElementById('badge-latency');
+const badgePose = document.getElementById('badge-pose');
 const logPanel = document.getElementById('log-panel');
 const logList = document.getElementById('log-list');
 
@@ -79,37 +84,17 @@ const grid = new THREE.GridHelper(40, 40, 0x3b434d, 0x20262e);
 grid.position.y = 0.01;
 scene.add(grid);
 
-// Borde sutil de patio y un par de conos decorativos
-const borderRing = new THREE.Mesh(
-    new THREE.RingGeometry(15.8, 16.05, 64),
-    new THREE.MeshBasicMaterial({ color: 0xf5b719, side: THREE.DoubleSide, transparent: true, opacity: 0.35 })
-);
-borderRing.rotation.x = -Math.PI / 2;
-borderRing.position.y = 0.02;
-scene.add(borderRing);
-
-const coneMat = new THREE.MeshStandardMaterial({ color: 0xff6b2b, roughness: 0.5 });
-const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf0f6fc, roughness: 0.4 });
-for (const [cx, cz] of [[4.5, 4.2], [-4.8, -3.8]]) {
-    const coneGroup = new THREE.Group();
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.55), coneMat);
-    base.position.y = 0.03;
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.68, 16), coneMat);
-    body.position.y = 0.37;
-    body.castShadow = true;
-    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.14, 16), stripeMat);
-    stripe.position.y = 0.44;
-    coneGroup.add(base, body, stripe);
-    coneGroup.position.set(cx, 0, cz);
-    scene.add(coneGroup);
-}
-
 const excavator = new ExcavatorModel();
 scene.add(excavator.root);
 
+// Estado de control, seguridad y sincronización
+let operationMode = CONFIG.DEFAULT_MODE; // 'DEMO' | 'REAL'
+let isArmed = false; // En REAL inicia desarmado por defecto
+let wsConnected = false;
 let activeCommand = 13;
+let commandRemainingSec = 0;
 let lightOn = false;
-let prevExcavatorPos = excavator.root.position.clone();
+const prevExcavatorPos = excavator.root.position.clone();
 
 function resizeRendererToContainer() {
     const { width, height } = getViewportSize();
@@ -127,6 +112,7 @@ function centerCameraOnExcavator() {
 }
 
 function pushLog(text) {
+    if (!logList) return;
     const item = document.createElement('li');
     const hora = new Date().toLocaleTimeString('es-MX', { hour12: false });
     item.textContent = `[${hora}] ${text}`;
@@ -136,9 +122,63 @@ function pushLog(text) {
     }
 }
 
-function applyCommand(code, source = 'WSS') {
+function updateSecurityUi() {
+    if (badgeMode) {
+        badgeMode.textContent = `MODO: ${operationMode}`;
+        badgeMode.className = operationMode === 'REAL'
+            ? 'badge bg-warning text-dark font-monospace'
+            : 'badge bg-info text-dark font-monospace';
+    }
+    if (badgeArm) {
+        badgeArm.textContent = isArmed ? 'ARMADO' : 'DESARMADO';
+        badgeArm.className = isArmed
+            ? 'badge bg-success font-monospace'
+            : 'badge bg-secondary font-monospace';
+    }
+    const btnToggleMode = document.getElementById('btn-toggle-mode');
+    if (btnToggleMode) {
+        btnToggleMode.textContent = operationMode === 'DEMO' ? 'Cambiar a REAL' : 'Cambiar a DEMO';
+    }
+    const btnToggleArm = document.getElementById('btn-toggle-arm');
+    if (btnToggleArm) {
+        btnToggleArm.disabled = operationMode !== 'REAL' || !wsConnected;
+        btnToggleArm.textContent = isArmed ? 'Desarmar' : 'Armar REAL';
+    }
+}
+
+function disarmAndStop(reason = 'STOP') {
+    isArmed = false;
+    activeCommand = 13;
+    commandRemainingSec = 0;
+    if (badgeCmd) badgeCmd.textContent = 'CMD: 13 (DETENER)';
+    updateSecurityUi();
+    pushLog(`STOP / Desarme: ${reason}`);
+}
+
+function applyCommand(code, source = 'UI', meta = {}) {
     const name = CONFIG.COMMANDS[code] || `CMD_${code}`;
-    badgeCmd.textContent = `CMD: ${code} (${name})`;
+
+    if (typeof meta.latencyMs === 'number' && badgeLatency) {
+        badgeLatency.textContent = `Latencia: ${meta.latencyMs} ms`;
+    }
+    if (badgePose) {
+        badgePose.textContent = meta.hasTelemetrySensors ? 'POSE: TELEMETRÍA' : 'POSE: ESTIMADA';
+    }
+
+    if (code === 13 || code === 5 || code === 6) {
+        activeCommand = 13;
+        commandRemainingSec = 0;
+        if (badgeCmd) badgeCmd.textContent = `CMD: ${code} (${name})`;
+        pushLog(`${source} -> DETENER (${code})`);
+        return;
+    }
+
+    if (operationMode === 'REAL' && !isArmed) {
+        pushLog(`Bloqueado en REAL (DESARMADO): ${name} (${code})`);
+        return;
+    }
+
+    if (badgeCmd) badgeCmd.textContent = `CMD: ${code} (${name})`;
 
     if (code === 7) {
         lightOn = !lightOn;
@@ -152,13 +192,8 @@ function applyCommand(code, source = 'WSS') {
         return;
     }
 
-    if (code === 13 || code === 5 || code === 6) {
-        activeCommand = 13;
-        pushLog(`${source} -> DETENER (13)`);
-        return;
-    }
-
     activeCommand = code;
+    commandRemainingSec = CONFIG.MAX_COMMAND_DURATION_MS / 1000;
     pushLog(`${source} -> ${name} (${code})`);
 }
 
@@ -167,45 +202,110 @@ const wsClient = new WsClient(CONFIG.WS_BASE_URL);
 
 wsClient.onStatusChange = (status) => {
     const currentId = wsClient.vehicleId || initialVehicleId;
-    badgeWs.classList.remove('badge-on', 'badge-reconnecting', 'badge-off');
-    if (status === 'conectado') {
-        badgeWs.textContent = `WSS: Conectado (#${currentId})`;
-        badgeWs.classList.add('badge-on');
-        pushLog(`Conectado a ${CONFIG.WS_BASE_URL}/ws/vehiculos/${currentId}`);
-    } else if (status === 'reconectando') {
-        badgeWs.textContent = 'WSS: Reconectando...';
-        badgeWs.classList.add('badge-reconnecting');
-    } else {
-        badgeWs.textContent = 'WSS: Desconectado';
-        badgeWs.classList.add('badge-off');
+    wsConnected = status === 'conectado';
+
+    if (!wsConnected && operationMode === 'REAL') {
+        disarmAndStop(`Pérdida de conexión WSS (${status})`);
     }
+
+    if (badgeWs) {
+        badgeWs.classList.remove('badge-on', 'badge-reconnecting', 'badge-off');
+        if (status === 'conectado') {
+            badgeWs.textContent = `WSS: Conectado (#${currentId})`;
+            badgeWs.classList.add('badge-on');
+            pushLog(`Conectado a ${CONFIG.WS_BASE_URL}/ws/vehiculos/${currentId}`);
+        } else if (status === 'reconectando') {
+            badgeWs.textContent = 'WSS: Reconectando...';
+            badgeWs.classList.add('badge-reconnecting');
+        } else {
+            badgeWs.textContent = 'WSS: Desconectado';
+            badgeWs.classList.add('badge-off');
+        }
+    }
+    updateSecurityUi();
 };
 
-wsClient.onCommand = (code, rawData) => {
-    applyCommand(code, `WSS (${JSON.stringify(rawData)})`);
+wsClient.onCommand = (code, rawData, meta) => {
+    // En REAL, el gemelo se sincroniza por eventos WSS válidos (y se ignora si está desarmado)
+    if (operationMode === 'REAL') {
+        if (!isArmed && code !== 13) return;
+        applyCommand(code, `WSS (${meta?.eventType || 'evento'})`, meta);
+        return;
+    }
+
+    // En DEMO, la simulación local es prioritaria sin mover hardware físico
+    pushLog(`Evento WSS recibido en modo DEMO (ignorado para no interferir): CMD ${code}`);
 };
 
 document.querySelectorAll('[data-cmd]').forEach((btn) => {
     btn.addEventListener('click', () => {
         const code = Number(btn.dataset.cmd);
-        applyCommand(code, 'UI');
-        wsClient.sendTestCommand(code);
+        if (code === 13) {
+            applyCommand(13, 'UI');
+            if (operationMode === 'REAL' && wsConnected) {
+                wsClient.sendTestCommand(13);
+            }
+            return;
+        }
+
+        if (operationMode === 'DEMO') {
+            applyCommand(code, 'DEMO-LOCAL');
+        } else if (isArmed && wsConnected) {
+            wsClient.sendTestCommand(code);
+            pushLog(`Solicitado por REST/WSS en REAL: CMD ${code}`);
+        } else {
+            pushLog(`Habilita ARMADO y conexión WSS para enviar CMD ${code} en REAL`);
+        }
     });
 });
 
-document.getElementById('btn-reset-cam').addEventListener('click', () => {
+document.getElementById('btn-toggle-mode')?.addEventListener('click', () => {
+    disarmAndStop('Cambio de modalidad');
+    operationMode = operationMode === 'DEMO' ? 'REAL' : 'DEMO';
+    updateSecurityUi();
+    pushLog(`Modalidad activa: ${operationMode}`);
+});
+
+document.getElementById('btn-toggle-arm')?.addEventListener('click', () => {
+    if (operationMode !== 'REAL' || !wsConnected) {
+        isArmed = false;
+        updateSecurityUi();
+        return;
+    }
+    isArmed = !isArmed;
+    if (!isArmed) {
+        activeCommand = 13;
+        commandRemainingSec = 0;
+    }
+    updateSecurityUi();
+    pushLog(isArmed ? 'Modo REAL ARMADO manualmente' : 'Modo REAL DESARMADO');
+});
+
+document.getElementById('btn-fullscreen')?.addEventListener('click', () => {
+    const targetEl = container?.parentElement || container;
+    if (!document.fullscreenElement && targetEl?.requestFullscreen) {
+        targetEl.requestFullscreen().catch(() => {});
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+    }
+});
+
+document.getElementById('btn-reset-cam')?.addEventListener('click', () => {
     centerCameraOnExcavator();
 });
 
-document.getElementById('btn-toggle-log').addEventListener('click', () => {
-    logPanel.classList.toggle('hidden');
+document.getElementById('btn-toggle-log')?.addEventListener('click', () => {
+    logPanel?.classList.toggle('hidden');
 });
 
-document.getElementById('btn-clear-log').addEventListener('click', () => {
-    logList.innerHTML = '';
+document.getElementById('btn-clear-log')?.addEventListener('click', () => {
+    if (logList) logList.innerHTML = '';
 });
 
 window.addEventListener('resize', resizeRendererToContainer);
+document.addEventListener('fullscreenchange', () => {
+    requestAnimationFrame(resizeRendererToContainer);
+});
 
 if (typeof ResizeObserver !== 'undefined' && container) {
     const observer = new ResizeObserver(() => {
@@ -221,20 +321,41 @@ window.addEventListener('vehiculoAutorizadoListo', (e) => {
     });
     const nuevoId = Number(e.detail?.idVehiculo);
     if (nuevoId > 0 && nuevoId !== wsClient.vehicleId) {
+        disarmAndStop('Cambio de vehículo autorizado');
         wsClient.connect(nuevoId);
     }
 });
 
 const clock = new THREE.Clock();
+let fpsFrames = 0;
+let fpsAccumTime = 0;
 
 function animate() {
     requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const rawDelta = clock.getDelta();
+    const dt = Math.min(rawDelta, 0.05);
+
+    fpsFrames += 1;
+    fpsAccumTime += Math.max(rawDelta, 1e-6);
+    if (fpsAccumTime >= 0.5) {
+        const currentFps = Math.round(fpsFrames / fpsAccumTime);
+        if (badgeFps) badgeFps.textContent = `FPS: ${currentFps}`;
+        fpsFrames = 0;
+        fpsAccumTime = 0;
+    }
+
+    if (activeCommand !== 13 && commandRemainingSec > 0) {
+        commandRemainingSec -= dt;
+        if (commandRemainingSec <= 0) {
+            activeCommand = 13;
+            commandRemainingSec = 0;
+            if (badgeCmd) badgeCmd.textContent = 'CMD: 13 (DETENER)';
+        }
+    }
 
     prevExcavatorPos.copy(excavator.root.position);
     excavator.update(dt, activeCommand, lightOn);
 
-    // Seguir suavemente el desplazamiento para no perder la excavadora de vista
     const deltaPos = excavator.root.position.clone().sub(prevExcavatorPos);
     camera.position.add(deltaPos);
     controls.target.add(deltaPos);
@@ -243,6 +364,7 @@ function animate() {
     renderer.render(scene, camera);
 }
 
+updateSecurityUi();
 wsClient.connect(initialVehicleId);
 resizeRendererToContainer();
 centerCameraOnExcavator();

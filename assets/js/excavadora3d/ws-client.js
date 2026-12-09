@@ -9,6 +9,10 @@ export class WsClient {
         this.reconnectAttempts = 0;
         this.reconnectTimer = null;
 
+        this._connectedAtMs = 0;
+        this._recentKeys = new Map();
+        this._lastSeq = null;
+
         this.onStatusChange = null;
         this.onCommand = null;
         this.onRawMessage = null;
@@ -43,9 +47,89 @@ export class WsClient {
                 payload.data?.id_comando ??
                 null;
             const num = Number(candidate);
-            return Number.isInteger(num) && num > 0 ? num : null;
+            return Number.isInteger(num) && Object.prototype.hasOwnProperty.call(CONFIG.COMMANDS, num)
+                ? num
+                : null;
         }
         return null;
+    }
+
+    _extractEventType(payload) {
+        if (!payload || typeof payload !== 'object') return 'comando';
+        const rawType = String(
+            payload.tipo ??
+            payload.event_type ??
+            payload.evento ??
+            payload.type ??
+            'comando'
+        ).toLowerCase().trim();
+
+        const allowedTypes = new Set([
+            'comando',
+            'command',
+            'movimiento',
+            'estado',
+            'ejecucion',
+            'telemetria',
+            'telemetry'
+        ]);
+        return allowedTypes.has(rawType) ? rawType : null;
+    }
+
+    _extractTimestampMs(payload) {
+        if (!payload || typeof payload !== 'object') return null;
+        const rawTs = payload.timestamp ?? payload.ts ?? payload.fecha_hora ?? payload.created_at ?? null;
+        if (rawTs === null || rawTs === undefined) return null;
+        if (typeof rawTs === 'number' && Number.isFinite(rawTs)) {
+            return rawTs < 1e12 ? rawTs * 1000 : rawTs;
+        }
+        const parsedDate = Date.parse(String(rawTs));
+        return Number.isNaN(parsedDate) ? null : parsedDate;
+    }
+
+    _isDuplicateOrStale(payload, code, receivedAtMs) {
+        if (!payload || typeof payload !== 'object') return false;
+
+        // 1. Validar secuencia si existe
+        const seqRaw = payload.seq ?? payload.secuencia ?? payload.sequence ?? null;
+        const seq = seqRaw !== null && seqRaw !== undefined ? Number(seqRaw) : null;
+        if (seq !== null && Number.isFinite(seq)) {
+            if (this._lastSeq !== null && seq <= this._lastSeq) {
+                return true;
+            }
+            this._lastSeq = seq;
+        }
+
+        // 2. Validar antigüedad del evento (evita reproducir órdenes viejas tras reconectar)
+        const eventTs = this._extractTimestampMs(payload);
+        if (eventTs !== null) {
+            const age = receivedAtMs - eventTs;
+            if (age > CONFIG.STALE_EVENT_MAX_AGE_MS) {
+                return true;
+            }
+            if (this._connectedAtMs > 0 && eventTs < this._connectedAtMs - 1500) {
+                return true;
+            }
+        }
+
+        // 3. Deduplicación por ID de evento o firma (código + ts + seq)
+        const eventId = payload.id_evento ?? payload.event_id ?? payload.id ?? null;
+        const dedupKey = eventId !== null
+            ? `id:${eventId}`
+            : `sig:${code}:${seq ?? 'na'}:${eventTs ?? Math.floor(receivedAtMs / CONFIG.DUPLICATE_WINDOW_MS)}`;
+
+        // Limpiar entradas expiradas
+        for (const [key, expTime] of this._recentKeys.entries()) {
+            if (expTime <= receivedAtMs) {
+                this._recentKeys.delete(key);
+            }
+        }
+
+        if (this._recentKeys.has(dedupKey)) {
+            return true;
+        }
+        this._recentKeys.set(dedupKey, receivedAtMs + CONFIG.DUPLICATE_WINDOW_MS);
+        return false;
     }
 
     connect(vehicleId = CONFIG.DEFAULT_VEHICLE_ID) {
@@ -54,6 +138,8 @@ export class WsClient {
 
         this.vehicleId = id;
         this.shouldReconnect = true;
+        this._lastSeq = null;
+        this._recentKeys.clear();
         this.clearReconnectTimer();
         this.closeSocket(true);
 
@@ -63,10 +149,14 @@ export class WsClient {
 
         this.ws.onopen = () => {
             this.reconnectAttempts = 0;
+            this._connectedAtMs = Date.now();
             this.setStatus('conectado');
         };
 
         this.ws.onmessage = (event) => {
+            const receivedAtMs = performance.now();
+            const wallNowMs = Date.now();
+
             if (typeof this.onRawMessage === 'function') {
                 this.onRawMessage(event.data);
             }
@@ -76,19 +166,39 @@ export class WsClient {
                 parsed = JSON.parse(event.data);
             } catch (_) {}
 
-            const msgVehId =
-                parsed?.id_vehiculo ??
-                parsed?.id_vehiculo_iot ??
-                parsed?.vehiculo_id ??
-                null;
+            if (parsed && typeof parsed === 'object') {
+                const msgVehId =
+                    parsed.id_vehiculo ??
+                    parsed.id_vehiculo_iot ??
+                    parsed.vehiculo_id ??
+                    null;
 
-            if (msgVehId !== null && Number(msgVehId) !== this.vehicleId) {
-                return;
+                if (msgVehId !== null && Number(msgVehId) !== this.vehicleId) {
+                    return;
+                }
+
+                const eventType = this._extractEventType(parsed);
+                if (!eventType) return;
             }
 
             const code = this.extractCommandCode(parsed);
-            if (code !== null && typeof this.onCommand === 'function') {
-                this.onCommand(code, parsed);
+            if (code === null) return;
+
+            if (this._isDuplicateOrStale(parsed, code, wallNowMs)) {
+                return;
+            }
+
+            const eventTs = this._extractTimestampMs(parsed);
+            const latencyMs = eventTs !== null
+                ? Math.max(0, Math.round(wallNowMs - eventTs))
+                : Math.max(0, Math.round(performance.now() - receivedAtMs));
+
+            if (typeof this.onCommand === 'function') {
+                this.onCommand(code, parsed, {
+                    latencyMs,
+                    eventType: this._extractEventType(parsed) || 'comando',
+                    hasTelemetrySensors: Boolean(parsed && typeof parsed === 'object' && parsed.telemetria_sensores === true)
+                });
             }
         };
 
@@ -148,7 +258,13 @@ export class WsClient {
 
     sendTestCommand(code) {
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return false;
-        this.ws.send(JSON.stringify({ codigo: Number(code), id_comando: Number(code), origen: 'Simulador 3D' }));
+        this.ws.send(JSON.stringify({
+            tipo: 'comando',
+            codigo: Number(code),
+            id_comando: Number(code),
+            timestamp: Date.now(),
+            origen: 'Gemelo 3D'
+        }));
         return true;
     }
 }

@@ -119,12 +119,20 @@
             <div id="scene-container"></div>
 
             <header class="hud-top">
-                <div class="title-group">
+                <div class="title-group flex-wrap">
                     <h2>Retroexcavadora 3D</h2>
                     <span id="badge-ws" class="badge badge-off">WSS: Desconectado</span>
                     <span id="badge-cmd" class="badge badge-cmd">CMD: 13 (DETENER)</span>
+                    <span id="badge-mode" class="badge bg-info text-dark font-monospace">MODO: DEMO</span>
+                    <span id="badge-arm" class="badge bg-secondary font-monospace">DESARMADO</span>
+                    <span id="badge-fps" class="badge bg-dark border border-info text-info font-monospace">FPS: --</span>
+                    <span id="badge-latency" class="badge bg-dark border border-secondary text-light font-monospace">Latencia: -- ms</span>
+                    <span id="badge-pose" class="badge bg-dark border border-secondary text-secondary font-monospace">POSE: ESTIMADA</span>
                 </div>
                 <div class="hud-controls">
+                    <button id="btn-toggle-mode" type="button">Cambiar a REAL</button>
+                    <button id="btn-toggle-arm" type="button" disabled>Armar REAL</button>
+                    <button id="btn-fullscreen" type="button">Pantalla completa</button>
                     <button id="btn-reset-cam" type="button">Centrar cámara</button>
                     <button id="btn-toggle-log" type="button">Log</button>
                 </div>
