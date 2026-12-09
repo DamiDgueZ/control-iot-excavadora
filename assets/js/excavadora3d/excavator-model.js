@@ -142,7 +142,7 @@ export class ExcavatorModel {
         slewRingGear.castShadow = true;
         this.chassis.add(slewRingGear);
 
-        // 2. Orugas izquierda y derecha (tren de rodaje articulado)
+        // 2. Orugas izquierda y derecha
         const halfGauge = (this.kinematics.trackGauge || 1.88) * 0.5;
         this._buildTrackAssembly(
             this.trackLeft,
@@ -166,7 +166,7 @@ export class ExcavatorModel {
         );
         this.chassis.add(this.trackLeft, this.trackRight);
 
-        // 3. Plataforma superior (contrapeso, compartimento de motor, cabina y luces)
+        // 3. Plataforma superior (cabina, contrapeso, motor y luces)
         this.turret.position.set(0, 0.88, -0.15);
 
         const deckPlate = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.12, 2.55), undercarriageDark);
@@ -175,7 +175,6 @@ export class ExcavatorModel {
         deckPlate.receiveShadow = true;
         this.turret.add(deckPlate);
 
-        // Contrapeso trasero robusto con perfil escalonado
         const counterweightMain = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.84, 0.86), paintYellow);
         counterweightMain.position.set(0, 0.54, -1.16);
         counterweightMain.castShadow = true;
@@ -191,7 +190,6 @@ export class ExcavatorModel {
         counterweightGrille.position.set(0, 0.62, -1.6);
         this.turret.add(counterweightGrille);
 
-        // Capó del motor lado derecho
         const engineHood = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.78, 1.38), paintYellow);
         engineHood.position.set(0.48, 0.51, -0.22);
         engineHood.castShadow = true;
@@ -202,7 +200,6 @@ export class ExcavatorModel {
         hoodVent.position.set(0.97, 0.56, -0.25);
         this.turret.add(hoodVent);
 
-        // Escape vertical con protector térmico
         const exhaustPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.72, 14), undercarriageDark);
         exhaustPipe.position.set(0.76, 1.16, -0.78);
         exhaustPipe.castShadow = true;
@@ -212,7 +209,6 @@ export class ExcavatorModel {
         exhaustShield.position.set(0.76, 1.04, -0.78);
         this.turret.add(exhaustShield);
 
-        // Cabina del operador con marco y cristales
         const cabFloor = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 1.36), undercarriageDark);
         cabFloor.position.set(-0.46, 0.19, 0.22);
         cabFloor.castShadow = true;
@@ -223,7 +219,6 @@ export class ExcavatorModel {
         cabGlass.castShadow = true;
         this.turret.add(cabGlass);
 
-        // Postes estructurales de la cabina
         for (const px of [-0.9, -0.02]) {
             for (const pz of [-0.38, 0.82]) {
                 const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.96, 0.055), undercarriageDark);
@@ -241,7 +236,6 @@ export class ExcavatorModel {
         beacon.position.set(-0.46, 1.39, 0.22);
         this.turret.add(beacon);
 
-        // Faros delanteros
         for (const x of [-0.76, 0.76]) {
             const housing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.14), undercarriageDark);
             housing.position.set(x, 0.68, 0.52);
@@ -262,7 +256,6 @@ export class ExcavatorModel {
         this.headlightSpotRight.target.position.set(0.76, 0, 7.5);
         this.turret.add(this.headlightSpotRight, this.headlightSpotRight.target);
 
-        // Anillo visual de claxon / sonido (CMD 8)
         const hornGeo = new THREE.RingGeometry(0.45, 0.62, 28);
         const hornMat = new THREE.MeshBasicMaterial({
             color: 0x58a6ff,
@@ -275,7 +268,7 @@ export class ExcavatorModel {
         this.hornRing.rotation.x = -Math.PI / 2;
         this.turret.add(this.hornRing);
 
-        // 4. Brazo principal (boom_pivot) -> Brazo secundario (stick_pivot) -> Cucharón / Garra
+        // 4. Brazo principal -> Brazo secundario -> Cucharón / Garra
         this.boom.position.set(0.24, 0.56, 0.42);
 
         const boomPin = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.36, 16), chromeMat);
@@ -294,7 +287,6 @@ export class ExcavatorModel {
         boomUpper.castShadow = true;
         this.boom.add(boomUpper);
 
-        // Cilindro hidráulico del brazo principal
         const boomCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.72, 14), undercarriageDark);
         boomCylinder.position.set(0, 0.14, 0.46);
         boomCylinder.rotation.x = Math.PI / 2 - 0.38;
@@ -307,7 +299,6 @@ export class ExcavatorModel {
         boomRod.castShadow = true;
         this.boom.add(boomRod);
 
-        // Brazo secundario / balancín
         this.stick.position.set(0, 0.76, 1.82);
 
         const stickPin = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.32, 16), chromeMat);
@@ -330,7 +321,6 @@ export class ExcavatorModel {
         stickRod.rotation.x = Math.PI / 2 + 0.12;
         this.stick.add(stickRod);
 
-        // Cucharón y Garra articulada
         this.bucket.position.set(0, -0.54, 0.96);
 
         const bucketPin = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.96, 16), chromeMat);
@@ -424,14 +414,12 @@ export class ExcavatorModel {
         const bottomRollerRadius = 0.13;
         const topRollerRadius = 0.1;
 
-        // Bastidor lateral de la oruga
         const sideFrame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, trackLength - 0.56), frameMat);
         sideFrame.position.set(0, 0.02, 0);
         sideFrame.castShadow = true;
         sideFrame.receiveShadow = true;
         targetGroup.add(sideFrame);
 
-        // Rueda guía delantera y rueda motriz trasera
         for (const endZ of [-1.25, 1.25]) {
             const endWheel = new THREE.Mesh(
                 new THREE.CylinderGeometry(endWheelRadius, endWheelRadius, trackWidth * 0.84, 20).rotateZ(Math.PI / 2),
@@ -451,7 +439,6 @@ export class ExcavatorModel {
             rollerList.push(endWheel);
         }
 
-        // Rodillos inferiores
         for (const rz of [-0.72, -0.24, 0.24, 0.72]) {
             const botRoller = new THREE.Mesh(
                 new THREE.CylinderGeometry(bottomRollerRadius, bottomRollerRadius, trackWidth * 0.78, 14).rotateZ(Math.PI / 2),
@@ -463,7 +450,6 @@ export class ExcavatorModel {
             rollerList.push(botRoller);
         }
 
-        // Rodillos superiores de retorno
         for (const tz of [-0.55, 0.55]) {
             const topRoller = new THREE.Mesh(
                 new THREE.CylinderGeometry(topRollerRadius, topRollerRadius, trackWidth * 0.72, 12).rotateZ(Math.PI / 2),
@@ -474,7 +460,6 @@ export class ExcavatorModel {
             rollerList.push(topRoller);
         }
 
-        // Zapatas con teja central alrededor de la oruga
         const linkCount = 28;
         const shoeGeo = new THREE.BoxGeometry(trackWidth, 0.05, 0.16);
         const grouserGeo = new THREE.BoxGeometry(trackWidth * 0.82, 0.04, 0.05);
@@ -530,13 +515,16 @@ export class ExcavatorModel {
 
     _applyPose() {
         const { limits } = this.kinematics;
-        this.pose.turretYaw = THREE.MathUtils.clamp(this.pose.turretYaw, limits.turretYaw.min, limits.turretYaw.max);
+        const yawMin = limits?.turretYaw?.min ?? -Math.PI;
+        const yawMax = limits?.turretYaw?.max ?? Math.PI;
+
+        this.pose.turretYaw = THREE.MathUtils.clamp(this.pose.turretYaw, yawMin, yawMax);
         this.pose.boomPitch = THREE.MathUtils.clamp(this.pose.boomPitch, limits.boomPitch.min, limits.boomPitch.max);
         this.pose.stickPitch = THREE.MathUtils.clamp(this.pose.stickPitch, limits.stickPitch.min, limits.stickPitch.max);
         this.pose.bucketPitch = THREE.MathUtils.clamp(this.pose.bucketPitch, limits.bucketPitch.min, limits.bucketPitch.max);
         this.pose.clawOpen = THREE.MathUtils.clamp(this.pose.clawOpen, limits.clawAngle.min, limits.clawAngle.max);
 
-        // Mantener la cabina/torreta alineada con el chasis durante giros de oruga
+        // Solo rota la cabina/torreta sobre su pivote sin mover las orugas ni el chasis
         this.turret.rotation.y = this.pose.turretYaw;
         this.boom.rotation.x = this.pose.boomPitch;
         this.stick.rotation.x = this.pose.stickPitch;
@@ -573,10 +561,10 @@ export class ExcavatorModel {
             this.hornRing.material.opacity = Math.max(0, this.hornRing.material.opacity - dt * 1.8);
         }
 
-        const { linearSpeed, yawSpeed, boomSpeed, stickSpeed, bucketSpeed, clawSpeed, trackGauge } = this.kinematics;
+        const { linearSpeed, turretSpeed, boomSpeed, stickSpeed, bucketSpeed, clawSpeed, trackGauge } = this.kinematics;
         const gauge = trackGauge || 1.88;
+        const rotSpeed = turretSpeed || 1.15;
 
-        // En giros (3, 4, 11, 12) se mueven las orugas y rota el chasis/vehículo, no la cabina
         let vL = 0;
         let vR = 0;
 
@@ -589,21 +577,19 @@ export class ExcavatorModel {
                 vL = -linearSpeed;
                 vR = -linearSpeed;
                 break;
-            case 3: // GIRO_IZQUIERDA (orugas en giro hacia la izquierda)
+            case 3: // GIRO_IZQUIERDA (orugas en curva a la izquierda)
                 vL = linearSpeed * 0.25;
                 vR = linearSpeed * 1.0;
                 break;
-            case 4: // GIRO_DERECHA (orugas en giro hacia la derecha)
+            case 4: // GIRO_DERECHA (orugas en curva a la derecha)
                 vL = linearSpeed * 1.0;
                 vR = linearSpeed * 0.25;
                 break;
-            case 12: // IZQUIERDA (giro diferencial sobre orugas a la izquierda)
-                vL = -yawSpeed * gauge * 0.55;
-                vR = yawSpeed * gauge * 0.55;
+            case 12: // IZQUIERDA -> gira solo la cabina/torreta a la izquierda
+                this.pose.turretYaw += rotSpeed * dt;
                 break;
-            case 11: // DERECHA (giro diferencial sobre orugas a la derecha)
-                vL = yawSpeed * gauge * 0.55;
-                vR = -yawSpeed * gauge * 0.55;
+            case 11: // DERECHA -> gira solo la cabina/torreta a la derecha
+                this.pose.turretYaw -= rotSpeed * dt;
                 break;
             case 9: // GARRA_ARRIBA
                 this.pose.boomPitch -= boomSpeed * dt;
