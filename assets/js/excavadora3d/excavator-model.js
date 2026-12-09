@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CONFIG } from './config.js';
 
 export class ExcavatorModel {
@@ -51,6 +52,7 @@ export class ExcavatorModel {
         this._rightBeltOffset = 0;
         this._clawBounceDir = 0; // 0 = fase inicial, -1 = subiendo todo lento, +1 = bajando todo lento
         this._lastClawCmd = null;
+        this._envApplied = false;
 
         this.pose = {
             turretYaw: 0,
@@ -64,186 +66,269 @@ export class ExcavatorModel {
         this._applyPose();
     }
 
+    _ensureEnvironmentMap() {
+        if (this._envApplied) return;
+        const scene = this.root.parent;
+        if (!scene) return;
+
+        // Busca el renderer si está disponible en la escena o userData para generar reflejos PMREM
+        const renderer = scene.userData?.renderer || null;
+        if (renderer && !scene.environment) {
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            const roomEnv = new RoomEnvironment();
+            const envRT = pmrem.fromScene(roomEnv, 0.04);
+            scene.environment = envRT.texture;
+            scene.environmentIntensity = 0.65;
+            roomEnv.dispose();
+            pmrem.dispose();
+        }
+        this._envApplied = true;
+    }
+
     _build() {
         const paintYellow = new THREE.MeshStandardMaterial({
-            color: 0xf4b414,
-            roughness: 0.35,
-            metalness: 0.22
+            color: 0xf7b917,
+            roughness: 0.28,
+            metalness: 0.32
         });
-        const paintYellowDark = new THREE.MeshStandardMaterial({
-            color: 0xd89606,
-            roughness: 0.42,
-            metalness: 0.25
-        });
-        const undercarriageDark = new THREE.MeshStandardMaterial({
-            color: 0x1a1f26,
-            roughness: 0.62,
-            metalness: 0.45
-        });
-        const trackPadMat = new THREE.MeshStandardMaterial({
-            color: 0x16191e,
-            roughness: 0.82,
+        const paintYellowDeep = new THREE.MeshStandardMaterial({
+            color: 0xd99204,
+            roughness: 0.36,
             metalness: 0.35
         });
-        const steelMat = new THREE.MeshStandardMaterial({
-            color: 0x8d96a0,
-            roughness: 0.32,
-            metalness: 0.82
+        const chassisDark = new THREE.MeshStandardMaterial({
+            color: 0x1d232b,
+            roughness: 0.52,
+            metalness: 0.58
+        });
+        const trackRubberMat = new THREE.MeshStandardMaterial({
+            color: 0x181c22,
+            roughness: 0.78,
+            metalness: 0.28
+        });
+        const gunmetalMat = new THREE.MeshStandardMaterial({
+            color: 0x56606d,
+            roughness: 0.35,
+            metalness: 0.85
         });
         const chromeMat = new THREE.MeshStandardMaterial({
-            color: 0xf0f6fc,
-            roughness: 0.14,
-            metalness: 0.95
+            color: 0xf6f9fc,
+            roughness: 0.12,
+            metalness: 0.96
         });
-        const cabGlassMat = new THREE.MeshStandardMaterial({
-            color: 0x1b3f54,
-            roughness: 0.1,
-            metalness: 0.6,
+        const seatMat = new THREE.MeshStandardMaterial({
+            color: 0x262b33,
+            roughness: 0.75,
+            metalness: 0.15
+        });
+        const cabGlassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x7cc4e8,
+            roughness: 0.08,
+            metalness: 0.1,
+            transmission: 0.45,
             transparent: true,
-            opacity: 0.78
+            opacity: 0.52,
+            ior: 1.5,
+            reflectivity: 0.9
         });
 
         this.headlightMat = new THREE.MeshStandardMaterial({
-            color: 0xfff8d6,
-            emissive: 0xffcf56,
-            emissiveIntensity: 0.3,
-            roughness: 0.2
+            color: 0xfffbe0,
+            emissive: 0xffd15c,
+            emissiveIntensity: 0.35,
+            roughness: 0.15
         });
 
         this.beaconMat = new THREE.MeshStandardMaterial({
-            color: 0xff9f1c,
-            emissive: 0xff7b00,
-            emissiveIntensity: 0.4,
-            roughness: 0.25
+            color: 0xffa61a,
+            emissive: 0xff7700,
+            emissiveIntensity: 0.45,
+            roughness: 0.2
         });
 
-        // 1. Chasis inferior (viga central + corona de giro)
-        const mainCrossbeam = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.28, 1.28), undercarriageDark);
-        mainCrossbeam.position.set(0, 0.56, -0.1);
-        mainCrossbeam.castShadow = true;
-        mainCrossbeam.receiveShadow = true;
-        this.chassis.add(mainCrossbeam);
+        // 1. Chasis inferior (bastidor en H + corona de giro)
+        const centerBox = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.28, 1.38), chassisDark);
+        centerBox.position.set(0, 0.54, -0.05);
+        centerBox.castShadow = true;
+        centerBox.receiveShadow = true;
+        this.chassis.add(centerBox);
 
-        const frontCrossbeam = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.18, 0.32), undercarriageDark);
-        frontCrossbeam.position.set(0, 0.52, 0.85);
-        frontCrossbeam.castShadow = true;
-        this.chassis.add(frontCrossbeam);
+        const centerTrim = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.07, 1.44), paintYellowDeep);
+        centerTrim.position.set(0, 0.67, -0.05);
+        centerTrim.castShadow = true;
+        this.chassis.add(centerTrim);
 
-        const rearCrossbeam = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.18, 0.32), undercarriageDark);
-        rearCrossbeam.position.set(0, 0.52, -1.05);
-        rearCrossbeam.castShadow = true;
-        this.chassis.add(rearCrossbeam);
+        for (const zPos of [0.88, -0.98]) {
+            const crossBar = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.18, 0.28), chassisDark);
+            crossBar.position.set(0, 0.48, zPos);
+            crossBar.castShadow = true;
+            crossBar.receiveShadow = true;
+            this.chassis.add(crossBar);
+        }
 
-        const slewRingBase = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.86, 0.12, 28), undercarriageDark);
-        slewRingBase.position.set(0, 0.74, -0.1);
-        slewRingBase.castShadow = true;
-        this.chassis.add(slewRingBase);
+        const slewBase = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.9, 0.1, 32), chassisDark);
+        slewBase.position.set(0, 0.72, -0.1);
+        slewBase.castShadow = true;
+        this.chassis.add(slewBase);
 
-        const slewRingGear = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.1, 28), steelMat);
-        slewRingGear.position.set(0, 0.83, -0.1);
-        slewRingGear.castShadow = true;
-        this.chassis.add(slewRingGear);
+        const slewRing = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.77, 0.11, 32), gunmetalMat);
+        slewRing.position.set(0, 0.81, -0.1);
+        slewRing.castShadow = true;
+        this.chassis.add(slewRing);
 
         // 2. Orugas izquierda y derecha
         const halfGauge = (this.kinematics.trackGauge || 1.88) * 0.5;
         this._buildTrackAssembly(
             this.trackLeft,
             -halfGauge,
-            trackPadMat,
-            undercarriageDark,
-            steelMat,
-            paintYellowDark,
+            trackRubberMat,
+            chassisDark,
+            gunmetalMat,
+            paintYellowDeep,
             this.leftBeltLinks,
             this.leftRollers
         );
         this._buildTrackAssembly(
             this.trackRight,
             halfGauge,
-            trackPadMat,
-            undercarriageDark,
-            steelMat,
-            paintYellowDark,
+            trackRubberMat,
+            chassisDark,
+            gunmetalMat,
+            paintYellowDeep,
             this.rightBeltLinks,
             this.rightRollers
         );
         this.chassis.add(this.trackLeft, this.trackRight);
 
-        // 3. Plataforma superior (cabina, contrapeso, motor y luces)
-        this.turret.position.set(0, 0.88, -0.15);
+        // 3. Plataforma superior (cabina panorámica, contrapeso, motor e iluminación)
+        this.turret.position.set(0, 0.87, -0.15);
 
-        const deckPlate = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.12, 2.55), undercarriageDark);
-        deckPlate.position.set(0, 0.06, -0.22);
-        deckPlate.castShadow = true;
-        deckPlate.receiveShadow = true;
-        this.turret.add(deckPlate);
+        const platformBase = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.12, 2.58), chassisDark);
+        platformBase.position.set(0, 0.06, -0.22);
+        platformBase.castShadow = true;
+        platformBase.receiveShadow = true;
+        this.turret.add(platformBase);
 
-        const counterweightMain = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.84, 0.86), paintYellow);
-        counterweightMain.position.set(0, 0.54, -1.16);
-        counterweightMain.castShadow = true;
-        counterweightMain.receiveShadow = true;
-        this.turret.add(counterweightMain);
+        // Franja lateral estética en la plataforma
+        const sideStripeL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 2.3), paintYellow);
+        sideStripeL.position.set(-1.02, 0.08, -0.22);
+        this.turret.add(sideStripeL);
 
-        const counterweightLip = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.18, 0.92), paintYellowDark);
-        counterweightLip.position.set(0, 0.2, -1.18);
-        counterweightLip.castShadow = true;
-        this.turret.add(counterweightLip);
+        const sideStripeR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 2.3), paintYellow);
+        sideStripeR.position.set(1.02, 0.08, -0.22);
+        this.turret.add(sideStripeR);
 
-        const counterweightGrille = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.34, 0.06), undercarriageDark);
-        counterweightGrille.position.set(0, 0.62, -1.6);
-        this.turret.add(counterweightGrille);
+        // Contrapeso trasero con diseño escalonado
+        const cwLower = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.24, 0.92), paintYellowDeep);
+        cwLower.position.set(0, 0.24, -1.16);
+        cwLower.castShadow = true;
+        cwLower.receiveShadow = true;
+        this.turret.add(cwLower);
 
-        const engineHood = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.78, 1.38), paintYellow);
-        engineHood.position.set(0.48, 0.51, -0.22);
-        engineHood.castShadow = true;
-        engineHood.receiveShadow = true;
-        this.turret.add(engineHood);
+        const cwMain = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.66, 0.84), paintYellow);
+        cwMain.position.set(0, 0.67, -1.14);
+        cwMain.castShadow = true;
+        cwMain.receiveShadow = true;
+        this.turret.add(cwMain);
 
-        const hoodVent = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.38, 0.88), undercarriageDark);
-        hoodVent.position.set(0.97, 0.56, -0.25);
-        this.turret.add(hoodVent);
+        const cwTopCap = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.06, 0.74), paintYellowDeep);
+        cwTopCap.position.set(0, 1.02, -1.12);
+        cwTopCap.castShadow = true;
+        this.turret.add(cwTopCap);
 
-        const exhaustPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.72, 14), undercarriageDark);
-        exhaustPipe.position.set(0.76, 1.16, -0.78);
-        exhaustPipe.castShadow = true;
-        this.turret.add(exhaustPipe);
+        const cwGrille = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.36, 0.05), chassisDark);
+        cwGrille.position.set(0, 0.68, -1.57);
+        this.turret.add(cwGrille);
 
-        const exhaustShield = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.36, 14), steelMat);
-        exhaustShield.position.set(0.76, 1.04, -0.78);
+        for (let i = -2; i <= 2; i++) {
+            const louver = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.03, 0.07), gunmetalMat);
+            louver.position.set(0, 0.68 + i * 0.065, -1.57);
+            this.turret.add(louver);
+        }
+
+        // Compartimento de motor (lado derecho)
+        const engineBay = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.78, 1.36), paintYellow);
+        engineBay.position.set(0.49, 0.51, -0.22);
+        engineBay.castShadow = true;
+        engineBay.receiveShadow = true;
+        this.turret.add(engineBay);
+
+        const engineTopTrim = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.05, 1.28), chassisDark);
+        engineTopTrim.position.set(0.49, 0.91, -0.22);
+        this.turret.add(engineTopTrim);
+
+        const sideVentPanel = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.4, 0.9), chassisDark);
+        sideVentPanel.position.set(0.98, 0.55, -0.24);
+        this.turret.add(sideVentPanel);
+
+        // Escape vertical
+        const exhaustBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.24, 16), chassisDark);
+        exhaustBase.position.set(0.78, 1.02, -0.78);
+        this.turret.add(exhaustBase);
+
+        const exhaustShield = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.38, 16), gunmetalMat);
+        exhaustShield.position.set(0.78, 1.22, -0.78);
+        exhaustShield.castShadow = true;
         this.turret.add(exhaustShield);
 
-        const cabFloor = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 1.36), undercarriageDark);
-        cabFloor.position.set(-0.46, 0.19, 0.22);
-        cabFloor.castShadow = true;
-        this.turret.add(cabFloor);
+        const exhaustStack = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.42, 16), chassisDark);
+        exhaustStack.position.set(0.78, 1.52, -0.78);
+        exhaustStack.castShadow = true;
+        this.turret.add(exhaustStack);
 
-        const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.94, 1.24), cabGlassMat);
-        cabGlass.position.set(-0.46, 0.73, 0.22);
-        cabGlass.castShadow = true;
+        // Cabina del operador con interior y cristales
+        const cabBase = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 1.36), chassisDark);
+        cabBase.position.set(-0.46, 0.19, 0.22);
+        cabBase.castShadow = true;
+        this.turret.add(cabBase);
+
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.12), seatMat);
+        seatBack.position.set(-0.46, 0.56, 0.04);
+        this.turret.add(seatBack);
+
+        const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 0.42), seatMat);
+        seatCushion.position.set(-0.46, 0.36, 0.24);
+        this.turret.add(seatCushion);
+
+        const cabGlass = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.92, 1.22), cabGlassMat);
+        cabGlass.position.set(-0.46, 0.72, 0.22);
         this.turret.add(cabGlass);
 
-        for (const px of [-0.9, -0.02]) {
-            for (const pz of [-0.38, 0.82]) {
-                const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.96, 0.055), undercarriageDark);
-                post.position.set(px, 0.73, pz);
-                this.turret.add(post);
+        // Columnas y marcos de la cabina
+        for (const px of [-0.91, -0.01]) {
+            for (const pz of [-0.39, 0.83]) {
+                const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.96, 0.055), chassisDark);
+                pillar.position.set(px, 0.72, pz);
+                pillar.castShadow = true;
+                this.turret.add(pillar);
             }
         }
 
-        const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.12, 1.42), paintYellow);
-        cabRoof.position.set(-0.46, 1.26, 0.22);
+        const cabRoof = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.11, 1.44), paintYellow);
+        cabRoof.position.set(-0.46, 1.25, 0.22);
         cabRoof.castShadow = true;
         this.turret.add(cabRoof);
 
-        const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.14, 16), this.beaconMat);
-        beacon.position.set(-0.46, 1.39, 0.22);
+        const roofVisor = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.04, 0.24), chassisDark);
+        roofVisor.position.set(-0.46, 1.28, 0.94);
+        this.turret.add(roofVisor);
+
+        const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.04, 18), chassisDark);
+        beaconBase.position.set(-0.46, 1.32, 0.22);
+        this.turret.add(beaconBase);
+
+        const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 0.13, 18), this.beaconMat);
+        beacon.position.set(-0.46, 1.4, 0.22);
         this.turret.add(beacon);
 
+        // Faros delanteros
         for (const x of [-0.76, 0.76]) {
-            const housing = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.16, 0.14), undercarriageDark);
-            housing.position.set(x, 0.68, 0.52);
-            this.turret.add(housing);
+            const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.17, 0.14), chassisDark);
+            bezel.position.set(x, 0.68, 0.52);
+            bezel.castShadow = true;
+            this.turret.add(bezel);
 
-            const lens = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.16), this.headlightMat);
+            const lens = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.11, 0.16), this.headlightMat);
             lens.position.set(x, 0.68, 0.53);
             this.turret.add(lens);
         }
@@ -258,7 +343,8 @@ export class ExcavatorModel {
         this.headlightSpotRight.target.position.set(0.76, 0, 7.5);
         this.turret.add(this.headlightSpotRight, this.headlightSpotRight.target);
 
-        const hornGeo = new THREE.RingGeometry(0.45, 0.62, 28);
+        // Indicador visual de claxon (CMD 8)
+        const hornGeo = new THREE.RingGeometry(0.45, 0.62, 32);
         const hornMat = new THREE.MeshBasicMaterial({
             color: 0x58a6ff,
             side: THREE.DoubleSide,
@@ -273,29 +359,29 @@ export class ExcavatorModel {
         // 4. Brazo principal -> Brazo secundario -> Cucharón / Garra
         this.boom.position.set(0.24, 0.56, 0.42);
 
-        const boomPin = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.36, 16), chromeMat);
+        const boomPin = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.38, 18), chromeMat);
         boomPin.rotation.z = Math.PI / 2;
         this.boom.add(boomPin);
 
-        const boomLower = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.32, 1.32), paintYellow);
+        const boomLower = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.34, 1.34), paintYellow);
         boomLower.position.set(0, 0.24, 0.58);
         boomLower.rotation.x = -0.34;
         boomLower.castShadow = true;
         this.boom.add(boomLower);
 
-        const boomUpper = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.88), paintYellow);
+        const boomUpper = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.9), paintYellow);
         boomUpper.position.set(0, 0.66, 1.42);
         boomUpper.rotation.x = -0.14;
         boomUpper.castShadow = true;
         this.boom.add(boomUpper);
 
-        const boomCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.72, 14), undercarriageDark);
+        const boomCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.72, 16), chassisDark);
         boomCylinder.position.set(0, 0.14, 0.46);
         boomCylinder.rotation.x = Math.PI / 2 - 0.38;
         boomCylinder.castShadow = true;
         this.boom.add(boomCylinder);
 
-        const boomRod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.68, 14), chromeMat);
+        const boomRod = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.68, 16), chromeMat);
         boomRod.position.set(0, 0.34, 0.86);
         boomRod.rotation.x = Math.PI / 2 - 0.38;
         boomRod.castShadow = true;
@@ -303,29 +389,29 @@ export class ExcavatorModel {
 
         this.stick.position.set(0, 0.76, 1.82);
 
-        const stickPin = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.32, 16), chromeMat);
+        const stickPin = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.34, 18), chromeMat);
         stickPin.rotation.z = Math.PI / 2;
         this.stick.add(stickPin);
 
-        const stickArm = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.23, 1.26), paintYellow);
+        const stickArm = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.24, 1.28), paintYellow);
         stickArm.position.set(0, -0.28, 0.44);
         stickArm.rotation.x = 0.46;
         stickArm.castShadow = true;
         this.stick.add(stickArm);
 
-        const stickCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.56, 12), undercarriageDark);
+        const stickCylinder = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.56, 14), chassisDark);
         stickCylinder.position.set(0, 0.12, 0.26);
         stickCylinder.rotation.x = Math.PI / 2 + 0.12;
         this.stick.add(stickCylinder);
 
-        const stickRod = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.48, 12), chromeMat);
+        const stickRod = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.48, 14), chromeMat);
         stickRod.position.set(0, 0.02, 0.64);
         stickRod.rotation.x = Math.PI / 2 + 0.12;
         this.stick.add(stickRod);
 
         this.bucket.position.set(0, -0.54, 0.96);
 
-        const bucketPin = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.96, 16), chromeMat);
+        const bucketPin = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.98, 18), chromeMat);
         bucketPin.rotation.z = Math.PI / 2;
         this.bucket.add(bucketPin);
 
@@ -334,25 +420,25 @@ export class ExcavatorModel {
         bucketBack.castShadow = true;
         this.bucket.add(bucketBack);
 
-        const bucketFloor = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.74), paintYellow);
+        const bucketFloor = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.14, 0.74), paintYellowDeep);
         bucketFloor.position.set(0, -0.43, -0.26);
         bucketFloor.castShadow = true;
         this.bucket.add(bucketFloor);
 
         for (const sideX of [-0.45, 0.45]) {
-            const sidePlate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.68), undercarriageDark);
+            const sidePlate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.48, 0.68), chassisDark);
             sidePlate.position.set(sideX, -0.22, -0.24);
             sidePlate.castShadow = true;
             this.bucket.add(sidePlate);
 
-            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.48), steelMat);
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.16, 0.48), gunmetalMat);
             rib.position.set(sideX * 1.02, -0.34, -0.22);
             rib.rotation.x = 0.25;
             this.bucket.add(rib);
         }
 
         for (let i = -2; i <= 2; i++) {
-            const toothBase = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.16), undercarriageDark);
+            const toothBase = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.16), chassisDark);
             toothBase.position.set(i * 0.19, -0.43, -0.66);
             toothBase.castShadow = true;
             this.bucket.add(toothBase);
@@ -368,7 +454,7 @@ export class ExcavatorModel {
         this.clawRight.position.set(0.26, -0.06, -0.12);
 
         const buildJaw = (jawGroup, dirSign) => {
-            const pivotPin = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.18, 12), chromeMat);
+            const pivotPin = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.18, 14), chromeMat);
             pivotPin.rotation.z = Math.PI / 2;
             jawGroup.add(pivotPin);
 
@@ -378,19 +464,19 @@ export class ExcavatorModel {
             upperArm.castShadow = true;
             jawGroup.add(upperArm);
 
-            const lowerHook = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.44), undercarriageDark);
+            const lowerHook = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.44), chassisDark);
             lowerHook.position.set(0, -0.26, -0.52);
             lowerHook.rotation.x = 0.85;
             lowerHook.castShadow = true;
             jawGroup.add(lowerHook);
 
-            const clawTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 6), steelMat);
+            const clawTip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.2, 6), gunmetalMat);
             clawTip.position.set(0, -0.41, -0.66);
             clawTip.rotation.x = Math.PI * 0.78;
             clawTip.castShadow = true;
             jawGroup.add(clawTip);
 
-            const actuator = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 10), chromeMat);
+            const actuator = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 12), chromeMat);
             actuator.position.set(dirSign * 0.04, 0.08, -0.22);
             actuator.rotation.x = Math.PI / 2 - 0.32;
             jawGroup.add(actuator);
@@ -424,7 +510,7 @@ export class ExcavatorModel {
 
         for (const endZ of [-1.25, 1.25]) {
             const endWheel = new THREE.Mesh(
-                new THREE.CylinderGeometry(endWheelRadius, endWheelRadius, trackWidth * 0.84, 20).rotateZ(Math.PI / 2),
+                new THREE.CylinderGeometry(endWheelRadius, endWheelRadius, trackWidth * 0.84, 22).rotateZ(Math.PI / 2),
                 sprocketMat
             );
             endWheel.position.set(0, 0, endZ);
@@ -432,7 +518,7 @@ export class ExcavatorModel {
             targetGroup.add(endWheel);
 
             const hubCap = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.11, 0.11, trackWidth * 0.92, 12).rotateZ(Math.PI / 2),
+                new THREE.CylinderGeometry(0.11, 0.11, trackWidth * 0.94, 14).rotateZ(Math.PI / 2),
                 accentMat
             );
             hubCap.position.set(0, 0, endZ);
@@ -443,7 +529,7 @@ export class ExcavatorModel {
 
         for (const rz of [-0.72, -0.24, 0.24, 0.72]) {
             const botRoller = new THREE.Mesh(
-                new THREE.CylinderGeometry(bottomRollerRadius, bottomRollerRadius, trackWidth * 0.78, 14).rotateZ(Math.PI / 2),
+                new THREE.CylinderGeometry(bottomRollerRadius, bottomRollerRadius, trackWidth * 0.78, 16).rotateZ(Math.PI / 2),
                 frameMat
             );
             botRoller.position.set(0, -0.17, rz);
@@ -454,7 +540,7 @@ export class ExcavatorModel {
 
         for (const tz of [-0.55, 0.55]) {
             const topRoller = new THREE.Mesh(
-                new THREE.CylinderGeometry(topRollerRadius, topRollerRadius, trackWidth * 0.72, 12).rotateZ(Math.PI / 2),
+                new THREE.CylinderGeometry(topRollerRadius, topRollerRadius, trackWidth * 0.72, 14).rotateZ(Math.PI / 2),
                 sprocketMat
             );
             topRoller.position.set(0, 0.19, tz);
@@ -536,8 +622,6 @@ export class ExcavatorModel {
     }
 
     _stepClawVertical(dt, directionSign) {
-        // directionSign: -1 = comando SUBIR (boomPitch baja hasta boomPitch.min)
-        //                +1 = comando BAJAR (boomPitch sube hasta boomPitch.max)
         const { limits } = this.kinematics;
         const boomSpeed = (this.kinematics.boomSpeed || 0.75) * dt;
         const stickSpeed = (this.kinematics.stickSpeed || 0.85) * dt;
@@ -549,11 +633,11 @@ export class ExcavatorModel {
 
         if (directionSign < 0) {
             if (this._clawBounceDir === 0 && atBoomMin) {
-                this._clawBounceDir = 1; // bajar todo lentamente
+                this._clawBounceDir = 1;
             } else if (this._clawBounceDir === 1 && atBoomMax) {
-                this._clawBounceDir = -1; // volver a subir todo lentamente
+                this._clawBounceDir = -1;
             } else if (this._clawBounceDir === -1 && atBoomMin) {
-                this._clawBounceDir = 1; // volver a bajar todo lentamente
+                this._clawBounceDir = 1;
             }
 
             if (this._clawBounceDir === 1) {
@@ -570,11 +654,11 @@ export class ExcavatorModel {
             }
         } else {
             if (this._clawBounceDir === 0 && atBoomMax) {
-                this._clawBounceDir = -1; // subir todo lentamente
+                this._clawBounceDir = -1;
             } else if (this._clawBounceDir === -1 && atBoomMin) {
-                this._clawBounceDir = 1; // volver a bajar todo lentamente
+                this._clawBounceDir = 1;
             } else if (this._clawBounceDir === 1 && atBoomMax) {
-                this._clawBounceDir = -1; // volver a subir todo lentamente
+                this._clawBounceDir = -1;
             }
 
             if (this._clawBounceDir === -1) {
@@ -593,7 +677,7 @@ export class ExcavatorModel {
     }
 
     setLights(enabled) {
-        this.headlightMat.emissiveIntensity = enabled ? 2.6 : 0.3;
+        this.headlightMat.emissiveIntensity = enabled ? 2.6 : 0.35;
         const spotIntensity = enabled ? 7.5 : 0.6;
         this.headlightSpotLeft.intensity = spotIntensity;
         this.headlightSpotRight.intensity = spotIntensity;
@@ -607,6 +691,7 @@ export class ExcavatorModel {
     }
 
     update(dt, activeCommand, lightOn) {
+        this._ensureEnvironmentMap();
         this._time += dt;
         this.setLights(lightOn);
 
