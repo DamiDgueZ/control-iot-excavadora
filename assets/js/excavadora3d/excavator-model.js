@@ -524,7 +524,6 @@ export class ExcavatorModel {
         this.pose.bucketPitch = THREE.MathUtils.clamp(this.pose.bucketPitch, limits.bucketPitch.min, limits.bucketPitch.max);
         this.pose.clawOpen = THREE.MathUtils.clamp(this.pose.clawOpen, limits.clawAngle.min, limits.clawAngle.max);
 
-        // Solo rota la cabina/torreta sobre su pivote sin mover las orugas ni el chasis
         this.turret.rotation.y = this.pose.turretYaw;
         this.boom.rotation.x = this.pose.boomPitch;
         this.stick.rotation.x = this.pose.stickPitch;
@@ -561,7 +560,7 @@ export class ExcavatorModel {
             this.hornRing.material.opacity = Math.max(0, this.hornRing.material.opacity - dt * 1.8);
         }
 
-        const { linearSpeed, turretSpeed, boomSpeed, stickSpeed, bucketSpeed, clawSpeed, trackGauge } = this.kinematics;
+        const { linearSpeed, yawSpeed, turretSpeed, boomSpeed, stickSpeed, bucketSpeed, clawSpeed, trackGauge } = this.kinematics;
         const gauge = trackGauge || 1.88;
         const rotSpeed = turretSpeed || 1.15;
 
@@ -577,19 +576,19 @@ export class ExcavatorModel {
                 vL = -linearSpeed;
                 vR = -linearSpeed;
                 break;
-            case 3: // GIRO_IZQUIERDA (orugas en curva a la izquierda)
-                vL = linearSpeed * 0.25;
-                vR = linearSpeed * 1.0;
-                break;
-            case 4: // GIRO_DERECHA (orugas en curva a la derecha)
-                vL = linearSpeed * 1.0;
-                vR = linearSpeed * 0.25;
-                break;
-            case 12: // IZQUIERDA -> gira solo la cabina/torreta a la izquierda
+            case 3: // GIRO_IZQUIERDA -> solo cabina/torreta a la izquierda
                 this.pose.turretYaw += rotSpeed * dt;
                 break;
-            case 11: // DERECHA -> gira solo la cabina/torreta a la derecha
+            case 4: // GIRO_DERECHA -> solo cabina/torreta a la derecha
                 this.pose.turretYaw -= rotSpeed * dt;
+                break;
+            case 12: // IZQUIERDA (Rotación izquierda) -> todo junto sobre orugas
+                vL = -yawSpeed * gauge * 0.55;
+                vR = yawSpeed * gauge * 0.55;
+                break;
+            case 11: // DERECHA (Rotación derecha) -> todo junto sobre orugas
+                vL = yawSpeed * gauge * 0.55;
+                vR = -yawSpeed * gauge * 0.55;
                 break;
             case 9: // GARRA_ARRIBA
                 this.pose.boomPitch -= boomSpeed * dt;
