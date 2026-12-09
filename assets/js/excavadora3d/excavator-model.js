@@ -49,7 +49,7 @@ export class ExcavatorModel {
         this._time = 0;
         this._leftBeltOffset = 0;
         this._rightBeltOffset = 0;
-        this._clawBounceDir = 0; // 0 = normal, 1 = rebote subiendo, -1 = rebote bajando
+        this._clawBounceDir = 0; // 0 = fase inicial, -1 = subiendo todo lento, +1 = bajando todo lento
         this._lastClawCmd = null;
 
         this.pose = {
@@ -536,7 +536,8 @@ export class ExcavatorModel {
     }
 
     _stepClawVertical(dt, directionSign) {
-        // directionSign: -1 = SUBIR (boomPitch baja), +1 = BAJAR (boomPitch sube)
+        // directionSign: -1 = comando SUBIR (boomPitch baja hasta boomPitch.min)
+        //                +1 = comando BAJAR (boomPitch sube hasta boomPitch.max)
         const { limits } = this.kinematics;
         const boomSpeed = (this.kinematics.boomSpeed || 0.75) * dt;
         const stickSpeed = (this.kinematics.stickSpeed || 0.85) * dt;
@@ -547,21 +548,19 @@ export class ExcavatorModel {
         const atBoomMax = this.pose.boomPitch >= limits.boomPitch.max - 1e-4;
 
         if (directionSign < 0) {
-            // Subiendo la garra: al llegar arriba (boomPitch min), rebota lentamente hacia abajo y vuelve a subir
             if (this._clawBounceDir === 0 && atBoomMin) {
-                this._clawBounceDir = 1; // rebote lento hacia abajo
-            } else if (this._clawBounceDir === 1 && this.pose.boomPitch >= limits.boomPitch.min + 0.22) {
-                this._clawBounceDir = -1; // regresa lento hacia arriba
+                this._clawBounceDir = 1; // bajar todo lentamente
+            } else if (this._clawBounceDir === 1 && atBoomMax) {
+                this._clawBounceDir = -1; // volver a subir todo lentamente
             } else if (this._clawBounceDir === -1 && atBoomMin) {
-                this._clawBounceDir = 1;
+                this._clawBounceDir = 1; // volver a bajar todo lentamente
             }
 
             if (this._clawBounceDir === 1) {
-                // Rebote lento hacia abajo
-                this.pose.boomPitch += boomSpeed * 0.42;
-                this.pose.stickPitch += stickSpeed * 0.42;
-                this.pose.bucketPitch -= bucketSpeed * 0.42;
-                this.pose.clawOpen -= clawSpeed * 0.42;
+                this.pose.boomPitch += boomSpeed * 0.45;
+                this.pose.stickPitch += stickSpeed * 0.45;
+                this.pose.bucketPitch -= bucketSpeed * 0.45;
+                this.pose.clawOpen -= clawSpeed * 0.45;
             } else {
                 const factor = this._clawBounceDir === -1 ? 0.45 : 1.0;
                 this.pose.boomPitch -= boomSpeed * factor;
@@ -570,21 +569,19 @@ export class ExcavatorModel {
                 this.pose.clawOpen += clawSpeed * factor;
             }
         } else {
-            // Bajando la garra: al llegar abajo (boomPitch max), rebota lentamente hacia arriba y vuelve a bajar
             if (this._clawBounceDir === 0 && atBoomMax) {
-                this._clawBounceDir = -1; // rebote lento hacia arriba
-            } else if (this._clawBounceDir === -1 && this.pose.boomPitch <= limits.boomPitch.max - 0.22) {
-                this._clawBounceDir = 1; // regresa lento hacia abajo
+                this._clawBounceDir = -1; // subir todo lentamente
+            } else if (this._clawBounceDir === -1 && atBoomMin) {
+                this._clawBounceDir = 1; // volver a bajar todo lentamente
             } else if (this._clawBounceDir === 1 && atBoomMax) {
-                this._clawBounceDir = -1;
+                this._clawBounceDir = -1; // volver a subir todo lentamente
             }
 
             if (this._clawBounceDir === -1) {
-                // Rebote lento hacia arriba
-                this.pose.boomPitch -= boomSpeed * 0.42;
-                this.pose.stickPitch -= stickSpeed * 0.42;
-                this.pose.bucketPitch += bucketSpeed * 0.42;
-                this.pose.clawOpen += clawSpeed * 0.42;
+                this.pose.boomPitch -= boomSpeed * 0.45;
+                this.pose.stickPitch -= stickSpeed * 0.45;
+                this.pose.bucketPitch += bucketSpeed * 0.45;
+                this.pose.clawOpen += clawSpeed * 0.45;
             } else {
                 const factor = this._clawBounceDir === 1 ? 0.45 : 1.0;
                 this.pose.boomPitch += boomSpeed * factor;
@@ -657,10 +654,10 @@ export class ExcavatorModel {
                 vL = yawSpeed * gauge * 0.55;
                 vR = -yawSpeed * gauge * 0.55;
                 break;
-            case 9: // GARRA_ARRIBA con rebote lento al llegar al tope superior
+            case 9: // GARRA_ARRIBA
                 this._stepClawVertical(dt, -1);
                 break;
-            case 10: // GARRA_ABAJO con rebote lento al llegar al tope inferior
+            case 10: // GARRA_ABAJO
                 this._stepClawVertical(dt, 1);
                 break;
             default:
